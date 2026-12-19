@@ -249,12 +249,6 @@ input:focus, textarea:focus { border-color:var(--pri) !important; box-shadow:0 0
 .pm { position:relative; display:block; width:1em; height:1em; animation:idle 2.6s ease-in-out infinite; }
 .pm .petimg { width:100%; height:100%; animation:none; }
 .pm.sad { filter:saturate(.55) brightness(.92); }
-.mouth { position:absolute; display:none; transform:translate(-50%,-50%) scaleY(.1); border-radius:50%; pointer-events:none;
-  background:radial-gradient(ellipse at 50% 88%, #f472b6 0 28%, var(--mc) 31%); box-shadow:0 0 0 2px #00000033; }
-body.talking .mate .mouth { display:block; animation:talk .17s ease-in-out infinite alternate; }
-@keyframes talk { from { transform:translate(-50%,-50%) scaleY(.12); } 50% { transform:translate(-50%,-50%) scaleY(.7); } to { transform:translate(-50%,-50%) scaleY(1); } }
-body.talking .mate .pm { animation:chat .34s ease-in-out infinite alternate; }
-@keyframes chat { from { transform:translateY(0) rotate(-1.5deg); } to { transform:translateY(-3px) rotate(1.5deg); } }
 #micBtn { font-size:1.1rem !important; padding:12px 20px !important; margin-inline-start:8px; background:linear-gradient(180deg,#f472b6,#db2777); box-shadow:0 3px 0 #9d174d !important; }
 #micBtn.listening { animation:mic .8s ease-in-out infinite alternate; }
 @keyframes mic { from { box-shadow:0 0 0 0 #f472b688, 0 3px 0 #9d174d; } to { box-shadow:0 0 0 12px #f472b600, 0 3px 0 #9d174d; } }
@@ -269,6 +263,17 @@ body.talking .mate .pm { animation:chat .34s ease-in-out infinite alternate; }
 .pw .avatar.nod { animation:kidNod .6s ease-in-out; }
 @keyframes kidNod { 0%,100% { transform:translateY(0) rotate(0); } 35% { transform:translateY(5px) rotate(3deg); } 70% { transform:translateY(-2px) rotate(-2deg); } }
 body.talking .heroRow .pw .avatar { animation-duration:2s; }
+/* the companion while it speaks: calm breathing + small sound bars (no drawn mouth) */
+.wv { position:absolute; top:2%; right:-.08em; display:none; align-items:flex-end; gap:.02em; height:.22em; padding:.03em .05em; background:#fff; border-radius:.1em; box-shadow:0 2px 6px #0005; }
+.wv b { display:block; width:.035em; height:.1em; background:var(--pri); border-radius:.02em; animation:wv .5s ease-in-out infinite alternate; }
+.wv b:nth-child(2) { animation-delay:.15s; } .wv b:nth-child(3) { animation-delay:.3s; }
+@keyframes wv { from { height:.04em; } to { height:.16em; } }
+body.talking .mate .wv { display:flex; }
+body.talking .mate .pm { animation:breathe 1.1s ease-in-out infinite; }
+@keyframes breathe { 0%,100% { transform:scale(1); } 50% { transform:scale(1.045); } }
+#lSay { background:linear-gradient(180deg,#f472b6,#db2777); box-shadow:0 4px 0 #9d174d, 0 10px 20px -8px #9d174d; }
+#lSay.listening { animation:mic .8s ease-in-out infinite alternate; }
+#learn.pre #lSay { font-size:1.5rem; padding:20px; }
 </style>
 </head>
 <body>
@@ -408,6 +413,7 @@ body.talking .heroRow .pw .avatar { animation-duration:2s; }
       <small id="pointCredit" class="hidden" style="display:block;color:#6b7280;margin-top:-8px">תמונה: ויקיפדיה</small>
       <div class="point" id="point" dir="auto"></div>
       <div class="row"><button class="alt" id="lPrev">➡️ הקודם</button><button class="alt mini" id="lSpeak" style="flex:0 0 auto">🔊</button><button id="lNext">הבנתי ⬅️</button></div>
+      <button class="hidden" id="lSay" style="margin-top:10px">🎤 אמרו את המילה</button>
       <button class="alt" id="lSkip" style="margin-top:10px">דלג ישר לקרב ⚔️</button>
     </div>
   </section>
@@ -448,7 +454,6 @@ body.talking .heroRow .pw .avatar { animation-duration:2s; }
   </section>
 </main>
 
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 /* in-page dialogs (the browser's alert/confirm/prompt are blocked in some viewers) */
@@ -497,6 +502,15 @@ function renderLib() {
 
 /* ---------- OCR ---------- */
 /* ---------- Magic scan (Claude, optional) ---------- */
+// the text reader (Tesseract) is loaded only when a picture is read, so a slow network never blocks the app
+function ensureOCR() {
+  if (window.Tesseract) return Promise.resolve();
+  return new Promise((res, rej) => {
+    const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+    sc.onload = res; sc.onerror = () => rej(new Error('לא ניתן לטעון את קורא הטקסט. בדקו שיש אינטרנט.'));
+    document.head.append(sc);
+  });
+}
 const MODEL = 'claude-haiku-5-5';
 const MAGIC = 'scanlearn.magic', KEYNAME = 'scanlearn.key';
 $('magicOn').checked = localStorage.getItem(MAGIC) === '1' && !!(localStorage.getItem(KEYNAME) || '').trim();
@@ -711,6 +725,7 @@ $('file').onchange = async e => {
   }
   pending = null; pendingImages = null; pendingPairs = null;
   try {
+    await ensureOCR();
     const r = await Tesseract.recognize(f, 'heb+eng', { logger: m => {
       if (m.status) $('ocrMsg').textContent = m.status === 'recognizing text' ? 'קורא את המסמך…' : 'מכין את הקורא (בפעם הראשונה לוקח קצת זמן)…';
       if (m.progress != null) $('ocrBar').style.width = Math.round(m.progress * 100) + '%';
@@ -835,13 +850,10 @@ function makeQuestions(text) {
 
 /* ---------- character art (images) ---------- */
 const PETIMG = k => `pets/${k}.jpg`;
-// where each companion's mouth is (percent of the picture) - the overlay opens and closes while the companion speaks
-const MOUTH = { dragon: [52, 64, 30, 19, '#6b1d1d'], robot: [58, 60, 21, 10, '#22d3ee'], unicorn: [58, 62, 17, 12, '#7f1d1d'], fox: [61, 76, 26, 15, '#6b1d1d'] };
 function petSVG(kind, mood = 'happy', plain) {
   const img = `<img class="petimg" src="${PETIMG(kind)}" alt="">`;
   if (plain) return img;
-  const m = MOUTH[kind] || MOUTH.dragon;
-  return `<span class="pm ${mood === 'sad' ? 'sad' : ''}">${img}<i class="mouth" style="left:${m[0]}%;top:${m[1]}%;width:${m[2]}%;height:${m[3]}%;--mc:${m[4]}"></i></span>`;
+  return `<span class="pm ${mood === 'sad' ? 'sad' : ''}">${img}<span class="wv"><b></b><b></b><b></b></span></span>`;
 }
 const FOES = { robot: 'מגה-בוט', virus: 'הוירוס הסגול', hackerboy: 'שדון הקוד', hackergirl: 'ההאקרית' };
 // Images are normal files (avatars/, pets/, enemies/). If a viewer can't load them,
@@ -1103,6 +1115,8 @@ function renderPoint(first) {
   const line = first ? fmt(`${P.name}, לפני הקרב נלמד ביחד את הדברים החשובים. קראו לאט, אני איתכם! 📚`) : last ? fmt('בקרב אשאל על כל מה שלמדנו כאן, {name}.') : 'שימו לב למילים המסומנות!';
   kidReact('nod', 'learnKid');
   const ptxt = pt.replace(/\*\*/g, '');
+  $('lSay').classList.toggle('hidden', !(getSR() && ptxt.split(/\s+/).length <= 3 && ptxt.length <= 24));   // short word: the child can say it
+  $('lSay').textContent = '🎤 אמרו את המילה';
   $('learnSay').textContent = line; speak(P.pre || langOf(ptxt) === 'en-US' ? ptxt : line + ' ' + ptxt, true);
 }
 $('lNext').onclick = () => { if (L.i < L.pts.length - 1) { L.i++; renderPoint(); } else { speechSynthesis.cancel(); startBattle(L.text, L.ready); } };
@@ -1253,6 +1267,29 @@ function listenForAnswer() {
   try { rec.start(); } catch (e) { done(); }
 }
 $('micBtn').onclick = listenForAnswer;
+// learning card with a short word/phrase: the child says it, the app checks and celebrates
+$('lSay').onclick = () => {
+  const SR = getSR(); if (!SR || !L) return;
+  const word = L.pts[L.i].replace(/\*\*/g, ''), btn = $('lSay'), rec = new SR();
+  if (window.speechSynthesis) speechSynthesis.cancel();
+  rec.lang = langOf(word); rec.interimResults = false; rec.maxAlternatives = 5;
+  btn.classList.add('listening'); btn.textContent = '🎤 מקשיב…';
+  const done = () => { btn.classList.remove('listening'); btn.textContent = '🎤 אמרו את המילה'; };
+  rec.onresult = e => {
+    const alts = [...e.results[0]].map(a => a.transcript);
+    if (alts.some(a => bestOption(a, [word]))) {
+      L.said = L.said || new Set(); const first = !L.said.has(L.i); L.said.add(L.i);
+      if (first) { P.coins += 1; saveP(); }
+      const line = fmt(pick(['יפה מאוד {name}! אמרת "' + word + '" 🎉', 'כל הכבוד {name}! בדיוק ככה 👏', 'מעולה! אמרת "' + word + '" נכון ⭐']));
+      $('learnSay').textContent = line + (first ? ' (+1 🪙)' : ''); speak(line, true); kidReact('cheer', 'learnKid');
+    } else {
+      const line = 'כמעט! נסו להגיד שוב: ' + word; $('learnSay').textContent = line + ' (שמעתי: ' + alts[0] + ')'; speak('נסו להגיד שוב ' + word, true);
+    }
+  };
+  rec.onerror = e => { $('learnSay').textContent = e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'צריך לאשר לאתר להשתמש במיקרופון.' : e.error === 'no-speech' ? 'לא שמעתי כלום, נסו שוב 🎤' : 'לא הצלחתי להקשיב (' + e.error + ')'; done(); };
+  rec.onend = done;
+  try { rec.start(); } catch (e) { done(); }
+};
 $('replayBtn').onclick = () => { if (G && G.cur && !G.locked) { if (G.cur.say) speak(G.cur.say, true); else readQuestion(G.cur); } };
 $('hintBtn').onclick = () => {
   if (G.locked) return;
