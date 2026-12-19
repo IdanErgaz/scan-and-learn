@@ -225,6 +225,22 @@ input:focus, textarea:focus { border-color:var(--pri) !important; box-shadow:0 0
 .lact .ic { width:17px; height:17px; }
 .play { width:50px; height:50px; padding:0; border-radius:50%; display:grid; place-items:center; flex:none; }
 .play svg { width:22px; height:22px; margin-inline-start:-3px; transform:scaleX(-1); }
+/* ===== non-reader (kindergarten) mode ===== */
+#learn.pre .point { font-size:2.1rem; line-height:1.6; padding:22px; }
+#learn.pre #learnSay { display:none; }
+#learn.pre #lNext { font-size:1.5rem; padding:20px; }
+#learn.pre #lSpeak { font-size:1.6rem !important; padding:16px 20px !important; }
+#learn.pre #lSkip { display:none; }
+#game.pre .opts { grid-template-columns:1fr; }
+#game.pre .opts button { font-size:2rem; padding:26px 10px; }
+#game.pre .q { font-size:1.7rem; }
+.opts button.hl { outline:5px solid #f59e0b; outline-offset:2px; transform:scale(1.03); }
+#replayBtn { font-size:1.2rem !important; padding:14px 22px !important; }
+.kgBox { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin:14px 0 4px; }
+.kgchip { display:flex !important; flex-direction:column; align-items:center; gap:2px; padding:10px 4px !important; }
+.kgchip span { font-size:1.8rem; line-height:1; }
+.kgchip small { font-size:.8rem; font-weight:600; }
+.kgBox.hidden { display:none !important; }
 </style>
 </head>
 <body>
@@ -241,7 +257,7 @@ input:focus, textarea:focus { border-color:var(--pri) !important; box-shadow:0 0
         <div class="heroInfo">
           <div class="hi" id="heroName"></div>
           <div class="chips"><span class="chip" id="coinChip"></span><span class="chip" id="dayChip"></span></div>
-          <div class="chips"><button class="ghost" id="shopBtn">חנות כובעים</button><button class="ghost" id="swapBtn">החלפת דמות</button></div>
+          <div class="chips"><button class="ghost" id="shopBtn">חנות כובעים</button><button class="ghost" id="swapBtn">החלפת דמות</button><button class="ghost" id="preBtn"></button></div>
         </div>
       </div>
       <div class="say" id="petSay"></div>
@@ -313,6 +329,7 @@ input:focus, textarea:focus { border-color:var(--pri) !important; box-shadow:0 0
       <input id="topicIn" placeholder="למשל: דינוזאורים, מערכת השמש, שברים" maxlength="80" style="width:100%;padding:14px;font-size:1.1rem">
       <div id="srcBox" class="hidden"><b style="display:block;margin:14px 0 6px">מאיפה ללמוד?</b>
         <div class="chips" id="srcChips"></div></div>
+      <div id="kgBox" class="hidden kgBox"></div>
       <div id="gradeBox" class="hidden"><b style="display:block;margin:14px 0 6px">לאיזה גיל?</b>
         <div class="chips" id="gradeChips"></div></div>
       <small id="srcNote" style="display:block;color:#6b7280;margin-top:10px">המידע מגיע מוויקיפדיה העברית (חינם). כדאי שמבוגר יעבור על התוכן.</small>
@@ -379,7 +396,7 @@ input:focus, textarea:focus { border-color:var(--pri) !important; box-shadow:0 0
       <img id="qImg" class="pimg hidden" alt="" referrerpolicy="no-referrer" onerror="this.classList.add('hidden')" style="max-height:170px;margin:0 auto 10px">
       <div class="q" id="qtext" dir="auto"></div>
       <div id="area"></div>
-      <div class="center" style="margin-top:8px"><button class="alt mini" id="hintBtn">💡 עזרה מהחבר · 5🪙</button></div>
+      <div class="center" style="margin-top:8px"><button class="alt mini" id="hintBtn">💡 עזרה מהחבר · 5🪙</button><button class="mini hidden" id="replayBtn">🔊 שמע שוב</button></div>
       <p id="fb" class="center" style="font-weight:700;min-height:1.5em;white-space:pre-line"></p>
     </div>
   </section>
@@ -453,7 +470,7 @@ function renderLib() {
 /* ---------- Magic scan (Claude, optional) ---------- */
 const MODEL = 'claude-haiku-5-5';
 const MAGIC = 'scanlearn.magic', KEYNAME = 'scanlearn.key';
-$('magicOn').checked = localStorage.getItem(MAGIC) === '1';
+$('magicOn').checked = localStorage.getItem(MAGIC) === '1' && !!(localStorage.getItem(KEYNAME) || '').trim();
 $('apiKey').value = localStorage.getItem(KEYNAME) || '';
 const syncMagic = () => $('keyBox').classList.toggle('hidden', !$('magicOn').checked);
 syncMagic();
@@ -628,7 +645,7 @@ function renderStrip() {
 $('file').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
   $('ocrBox').classList.remove('hidden'); $('ocrBar').style.width = '0';
-  if ($('magicOn').checked) {
+  if ($('magicOn').checked && (localStorage.getItem(KEYNAME) || '').trim()) {   // no key: use the free reading
     $('ocrMsg').textContent = '🪄 הקסם עובד…'; $('ocrBar').style.width = '60%';
     try {
       const m = await magicScan(f);
@@ -720,6 +737,7 @@ $('startBtn').onclick = () => {
 /* ---------- question generation ---------- */
 const clean = w => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const FILLER = new Set('ביותר מאוד הרבה כשהוא כשהיא אחרי לפני בתוך יותר שיש וגם אותו אותה שלו שלה שלהם כאשר בעזרת למשל כמו'.split(' '));
 function makeQuestions(text) {
   const sentences = text.split(/(?<=[.!?։؟])\s+|\n+/).map(s => s.trim()).filter(s => s.split(/\s+/).length >= 4);
   const vocab = [...new Set(text.split(/\s+/).map(clean).filter(w => w.length >= 3))];
@@ -727,7 +745,7 @@ function makeQuestions(text) {
   for (const s of sentences) {
     const words = s.split(/\s+/);
     // key word candidates: longest words first (likely the important ones)
-    const cands = words.map((w, i) => ({ i, w: clean(w) })).filter(x => x.w.length >= 4).sort((a, b) => b.w.length - a.w.length);
+    const cands = words.map((w, i) => ({ i, w: clean(w) })).filter(x => x.w.length >= 4 && !FILLER.has(x.w)).sort((a, b) => b.w.length - a.w.length);
     if (!cands.length) continue;
     const pick = cands[Math.random() * Math.min(3, cands.length) | 0];
     const answer = pick.w;
@@ -800,8 +818,18 @@ const hatEmoji = () => (HATS.find(h => h.id === P.hat) || {}).e || '';
 const fmt = (t, extra = {}) => t.replace('{name}', P.name).replace('{n}', extra.n || '');
 const today = () => new Date().toISOString().slice(0, 10);
 
+// speak and wait until finished (used to read a question and its answers one by one, for children who cannot read yet)
+function speakP(t) {
+  return new Promise(res => {
+    if (!P || !window.speechSynthesis) return res();
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(t.replace(/[\u{1F000}-\u{1FFFF}\u2600-\u27BF\u2B50]/gu, '').replace(/___/g, 'מה חסר'));
+    u.lang = 'he-IL'; u.onend = u.onerror = () => res();
+    speechSynthesis.speak(u); setTimeout(res, 9000);
+  });
+}
 function speak(t) {
-  if (!P || !P.sound || !window.speechSynthesis) return;
+  if (!P || (!P.sound && !P.pre) || !window.speechSynthesis) return;
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(t.replace(/[\u{1F000}-\u{1FFFF}\u2600-\u27BF\u2B50]/gu, '').replace(/___/g, 'חסר'));
   u.lang = 'he-IL'; speechSynthesis.speak(u);
@@ -870,6 +898,7 @@ function renderPet() {
   if (!P) return;
   renderReward();
   $('petFace').innerHTML = petSVG(P.pet, 'happy'); $('petKid').src = kidSrc(); $('petHat').textContent = hatEmoji();
+  $('preBtn').textContent = P.pre ? 'מצב גן: פעיל' : 'מצב גן: כבוי';
   $('petSay').textContent = greeting(); $('heroName').textContent = 'היי ' + P.name;
   $('coinChip').textContent = '🪙 ' + P.coins + ' מטבעות';
   $('dayChip').textContent = P.days > 1 ? '🔥 ' + P.days + ' ימים ברצף' : '🌱 מתחילים';
@@ -886,6 +915,7 @@ function renderPet() {
   });
 }
 $('linkTile').onclick = () => { $('urlRow').classList.toggle('hidden'); if (!$('urlRow').classList.contains('hidden')) $('urlIn').focus(); };
+$('preBtn').onclick = () => { P.pre = !P.pre; saveP(); renderPet(); };
 $('shopBtn').onclick = () => $('shopCard').classList.toggle('hidden');
 $('swapBtn').onclick = () => openSetup();
 
@@ -951,7 +981,7 @@ function startGame(text, ready, points, images, pairs, source) {
   if (!pts.length) return startBattle(text, qs);
   L = { text, ready: qs, pts, i: 0, images: images || [], pairs: usePairs ? pairs : null, source: source || null };
   $('learnPet').innerHTML = petSVG(P.pet, 'happy'); $('learnKid').src = kidSrc(); $('learnHat').textContent = hatEmoji();
-  show('learn'); renderPoint(true);
+  $('learn').classList.toggle('pre', !!P.pre); show('learn'); renderPoint(true);
 }
 function renderPoint(first) {
   const pt = L.pts[L.i], n = L.pts.length, last = L.i === n - 1;
@@ -961,14 +991,14 @@ function renderPoint(first) {
   else if (ni && (L.i === 0 || slot(L.i) !== slot(L.i - 1))) { pi.classList.remove('hidden'); pi.src = L.images[slot(L.i)]; }
   else pi.classList.add('hidden');
   const wikiPic = !pi.classList.contains('hidden') && /wikimedia\.org/.test(pi.src);
-  $('pointCredit').textContent = L.source ? 'מקור: ' + L.source + (wikiPic ? ' (טקסט ותמונה)' : '') : 'תמונה: ויקיפדיה';
+  $('pointCredit').textContent = L.source ? 'מקור: ' + L.source + (wikiPic ? (L.source === 'ויקיפדיה' ? ' (טקסט ותמונה)' : ' · תמונה: ויקיפדיה') : '') : 'תמונה: ויקיפדיה';
   $('pointCredit').classList.toggle('hidden', !(L.source || wikiPic));
   $('point').innerHTML = esc(pt).replace(/\*\*(.+?)\*\*/g, '<mark>$1</mark>');
   $('dots').innerHTML = L.pts.map((_, k) => `<span class="dot ${k === L.i ? 'on' : ''}"></span>`).join('');
   $('lPrev').style.visibility = L.i ? 'visible' : 'hidden';
   $('lNext').textContent = last ? 'מוכנים לקרב! ⚔️' : 'הבנתי ⬅️';
   const line = first ? fmt(`${P.name}, לפני הקרב נלמד ביחד את הדברים החשובים. קראו לאט, אני איתכם! 📚`) : last ? fmt('זו הנקודה האחרונה! בקרב אשאל על כל מה שלמדנו כאן, {name}.') : `נקודה ${L.i + 1} מתוך ${n}. שימו לב למילים המסומנות!`;
-  $('learnSay').textContent = line; speak(line + ' ' + pt.replace(/\*\*/g, ''));
+  $('learnSay').textContent = line; speak(P.pre ? pt.replace(/\*\*/g, '') : line + ' ' + pt.replace(/\*\*/g, ''));
 }
 $('lNext').onclick = () => { if (L.i < L.pts.length - 1) { L.i++; renderPoint(); } else { speechSynthesis.cancel(); startBattle(L.text, L.ready); } };
 $('lPrev').onclick = () => { if (L.i) { L.i--; renderPoint(); } };
@@ -981,13 +1011,19 @@ function startBattle(text, ready) {
   const qs = ready && ready.length ? shuffle(ready).slice(0, 10) : makeQuestions(text);
   if (!qs.length) return tell('אין מספיק טקסט למשחק');
   const pet = PETS[P.pet];
-  G = { text, ready, total: qs.length, queue: qs.map(q => ({ ...q, retried: false })), n: 0, hearts: 3, score: 0, streak: 0, wrongRow: 0, right: 0, coins: 0, foe: pick(Object.keys(FOES)), timer: null };
+  G = { text, ready, total: qs.length, queue: qs.map(q => ({ ...q, retried: false })), n: 0, hearts: 3, maxHearts: 3, score: 0, streak: 0, wrongRow: 0, right: 0, coins: 0, foe: pick(Object.keys(FOES)), timer: null };
+  if (P.pre) {   // non-reader mode: only 2 answers, 5 hearts, no timers or typing
+    G.hearts = G.maxHearts = 5;
+    G.queue.forEach(q => { q.options = shuffle([q.answer, ...shuffle(q.options.filter(o => o !== q.answer)).slice(0, 1)]); });
+  }
+  $('game').classList.toggle('pre', !!P.pre);
   $('hero').innerHTML = petSVG(P.pet, 'happy'); $('heroHat').textContent = hatEmoji(); $('foe').innerHTML = foeHTML(G.foe); $('heroKid').src = kidSrc();
   $('sound').textContent = P.sound ? '🔊' : '🔇';
   show('game'); say('start'); setTimeout(nextQ, 1500);
 }
+const heartsStr = () => '❤️'.repeat(Math.max(0, G.hearts)) + '🖤'.repeat(Math.max(0, G.maxHearts - G.hearts));
 function hud() {
-  $('hearts').textContent = '❤️'.repeat(G.hearts) + '🖤'.repeat(3 - G.hearts);
+  $('hearts').textContent = heartsStr();
   $('score').textContent = '⭐ ' + G.score;
   $('hp').style.width = (G.queue.length / G.total * 100) + '%';
 }
@@ -997,10 +1033,10 @@ function nextQ() {
   if (!G.queue.length) return endGame(true);
   const q = G.queue.shift(); G.cur = q;
   const typeable = q.shown.includes('___') && !/\s/.test(q.answer) && q.answer.length <= 14;
-  const mode = q.retried ? 'choose' : ['choose', 'type', 'catch'][G.n % 3];
+  const mode = q.retried || P.pre ? 'choose' : ['choose', 'type', 'catch'][G.n % 3];
   q.mode = mode === 'type' && !typeable ? 'choose' : mode; G.n++; G.locked = false; G.hinted = false;
   $('tag').classList.toggle('hidden', !q.retried); $('tag').textContent = '🔁 ניסיון נוסף';
-  $('fb').textContent = ''; $('hintBtn').classList.remove('hidden');
+  $('fb').textContent = ''; $('hintBtn').classList.toggle('hidden', !!P.pre); $('replayBtn').classList.toggle('hidden', !P.pre);
   $('qImg').classList.toggle('hidden', !q.img); if (q.img) $('qImg').src = q.img;
   const qt = $('qtext'); qt.innerHTML = '';
   q.shown.split('___').forEach((part, k, arr) => {
@@ -1034,10 +1070,19 @@ function nextQ() {
     requestAnimationFrame(() => { const bar = $('tbar'); bar.style.transition = `width ${secs}s linear`; bar.style.width = '0'; });
     G.timer = setTimeout(() => resolve(false, null, true), secs * 1000);
   }
-  speak(q.shown);
+  if (P.pre) readQuestion(q); else speak(q.shown);
+}
+async function readQuestion(q) {
+  const tok = G.readTok = (G.readTok || 0) + 1;
+  const ok = () => G.readTok === tok && !G.locked && G.cur === q && !G.left;
+  await speakP(q.shown);
+  for (const b of [...$('area').querySelectorAll('.opts button')]) {
+    if (!ok()) return;
+    b.classList.add('hl'); await speakP(b.textContent); b.classList.remove('hl');
+  }
 }
 function resolve(ok, btn, timeout) {
-  if (G.locked) return; G.locked = true; clearTimeout(G.timer); $('hintBtn').classList.add('hidden');
+  if (G.locked) return; G.locked = true; clearTimeout(G.timer); $('hintBtn').classList.add('hidden'); $('replayBtn').classList.add('hidden');
   const q = G.cur;
   const blank = $('blank'); if (blank) blank.textContent = q.answer;
   [...$('area').querySelectorAll('button')].forEach(b => { if (b.textContent === q.answer) b.classList.add('right'); });
@@ -1063,6 +1108,7 @@ function resolve(ok, btn, timeout) {
     hud(); setTimeout(() => (G.hearts <= 0 ? endGame(false) : nextQ()), smart ? 5500 : 2600);
   }
 }
+$('replayBtn').onclick = () => { if (G && G.cur && !G.locked) readQuestion(G.cur); };
 $('hintBtn').onclick = () => {
   if (G.locked) return;
   if (P.coins < 5) { $('fb').textContent = 'צריך 5 מטבעות בשביל עזרה. משחקים ומרוויחים! 🪙'; return; }
@@ -1128,8 +1174,52 @@ $('homeBtn').onclick = async () => {
 const GRADES = ['גן', 'א׳–ב׳', 'ג׳–ד׳', 'ה׳–ו׳', 'חטיבה'];
 let grade = 'ג׳–ד׳';
 function drawGrades() {
+  drawKg();
   $('gradeChips').innerHTML = '';
   GRADES.forEach(g => { const b = document.createElement('button'); b.className = g === grade ? 'mini' : 'alt mini'; b.textContent = g; b.onclick = () => { grade = g; drawGrades(); }; $('gradeChips').append(b); });
+}
+/* ---------- ready-made lessons for kindergarten (children who cannot read yet) ---------- */
+// very short, simple, safe sentences written for this age. {word} marks the missing word of that sentence's question.
+// the picture comes from Wikipedia by an English term
+const KG = [
+  { t: 'הכלב', e: '🐶', img: 'Dog', k: ['כלב', 'כלבים'], s: ['הכלב הוא חבר טוב של בני {אדם}.', 'הכלב {נובח} כשהוא שמח או כשהוא מפחד.', 'הכלב אוהב {לרוץ} ולשחק בכדור.', 'הכלב אוכל אוכל מיוחד לכלבים ו{עצמות}.', 'הכלב {שומר} על הבית ועל המשפחה.'] },
+  { t: 'החתול', e: '🐱', img: 'Cat', k: ['חתול', 'חתולים', 'חתולה'], s: ['החתול הוא חיית בית קטנה ו{רכה}.', 'החתול אומר {מיאו} כשהוא רוצה תשומת לב.', 'לחתול יש {שפם} ארוך וציפורניים חדות.', 'החתול אוהב לשתות {חלב} ולישון הרבה.', 'החתול יודע {לטפס} ולנחות על הרגליים.'] },
+  { t: 'הפרה', e: '🐮', img: 'Cow', k: ['פרה', 'פרות'], s: ['הפרה היא חיה {גדולה} שגרה בחווה.', 'הפרה אוכלת {עשב} ירוק בשדה.', 'הפרה נותנת לנו {חלב} טעים.', 'הפרה אומרת {מו} כשהיא קוראת.', 'מהחלב של הפרה מכינים {גבינה} ויוגורט.'] },
+  { t: 'הסוס', e: '🐴', img: 'Horse', k: ['סוס', 'סוסים', 'סוסה'], s: ['הסוס הוא חיה {חזקה} ומהירה.', 'הסוס יודע לרוץ {מהר} מאוד.', 'אנשים {רוכבים} על הסוס בחווה.', 'הסוס אוכל {עשב} ותפוחים.', 'לסוס יש {רעמה} ארוכה וזנב ארוך.'] },
+  { t: 'הדג', e: '🐟', img: 'Fish', k: ['דג', 'דגים'], s: ['הדג חי בתוך {המים}.', 'הדג {שוחה} בעזרת הסנפירים שלו.', 'לדג יש {קשקשים} שמגינים עליו.', 'הדג {נושם} מתחת למים בעזרת זימים.', 'יש דגים {קטנים} ויש דגים גדולים.'] },
+  { t: 'הציפור', e: '🐦', img: 'Bird', k: ['ציפור', 'ציפורים', 'עוף', 'עופות'], s: ['הציפור היא חיה שיודעת {לעוף}.', 'לציפור יש {כנפיים} ונוצות.', 'הציפור בונה {קן} על העץ.', 'הציפור {מצייצת} בבוקר.', 'בקן הציפור מטילה {ביצים} קטנות.'] },
+  { t: 'הפיל', e: '🐘', img: 'Elephant', k: ['פיל', 'פילים'], s: ['הפיל הוא החיה {הגדולה} ביותר ביבשה.', 'לפיל יש {חדק} ארוך מאוד.', 'הפיל משתמש בחדק כדי {לשתות} ולאכול.', 'לפיל יש {אוזניים} גדולות ושתי שנהבים.', 'הפיל אוכל הרבה {עלים} ועשב.'] },
+  { t: 'האריה', e: '🦁', img: 'Lion', k: ['אריה', 'אריות'], s: ['האריה הוא {מלך} החיות.', 'לאריה הזכר יש {רעמה} גדולה.', 'האריה {שואג} חזק מאוד.', 'האריה {גר} בסוואנה באפריקה.', 'משפחת האריות נקראת {להקה}.'] },
+  { t: 'הקוף', e: '🐵', img: 'Monkey', k: ['קוף', 'קופים'], s: ['הקוף הוא חיה {שמטפסת} על עצים.', 'הקוף אוהב לאכול {בננות}.', 'לקוף יש {ידיים} שאוחזות היטב.', 'הקוף {קופץ} מענף לענף.', 'יש קופים {קטנים} וקופים גדולים.'] },
+  { t: 'הדינוזאור', e: '🦖', img: 'Dinosaur', k: ['דינוזאור', 'דינוזאורים', 'דינוזאורית'], s: ['הדינוזאורים חיו לפני הרבה מאוד {שנים}.', 'היום כבר {אין} דינוזאורים בעולם.', 'היו דינוזאורים {גדולים} וגם קטנים.', 'חלק מהדינוזאורים אכלו {עשב}.', 'אנחנו {מכירים} אותם מעצמות עתיקות.'] },
+  { t: 'הפרפר', e: '🦋', img: 'Butterfly', k: ['פרפר', 'פרפרים'], s: ['הפרפר {מתחיל} את חייו כזחל קטן.', 'הזחל אוכל {עלים} ומתגדל.', 'אחר כך הזחל {נהפך} לגולם.', 'מהגולם יוצא פרפר {צבעוני}.', 'הפרפר {עף} בין הפרחים.'] },
+  { t: 'הדבורה', e: '🐝', img: 'Bee', k: ['דבורה', 'דבורים', 'דבורות'], s: ['הדבורה היא {חרק} קטן שעף.', 'הדבורה אוספת {צוף} מהפרחים.', 'הדבורים מכינות {דבש} מתוק.', 'הדבורים {גרות} בכוורת.', 'דבורה עלולה {לעקוץ} אם מפחידים אותה.'] },
+  { t: 'השמש', e: '☀️', img: 'Sun', k: ['שמש'], s: ['השמש היא {כוכב} גדול וחם.', 'השמש נותנת לנו {אור} וחום.', 'ביום השמש {זורחת} בשמיים.', 'בלי השמש {הצמחים} לא יגדלו.', 'בלילה אנחנו לא {רואים} את השמש.'] },
+  { t: 'הירח', e: '🌙', img: 'Moon', k: ['ירח', 'ירחים'], s: ['הירח הוא {כדור} גדול בשמיים.', 'הירח {מסתובב} סביב כדור הארץ.', 'בלילה רואים את הירח ואת {הכוכבים}.', 'לפעמים הירח נראה {עגול} ולפעמים דק.', 'הירח {מחזיר} אלינו את אור השמש.'] },
+  { t: 'הגשם', e: '🌧️', img: 'Rain', k: ['גשם', 'גשמים'], s: ['הגשם {יורד} מהעננים.', 'הגשם עשוי מטיפות {מים} קטנות.', 'בחורף יורד הרבה {גשם}.', 'אחרי הגשם יכולה להופיע {קשת} בענן.', 'בגשם לובשים {מעיל} ופותחים מטרייה.'] },
+  { t: 'העץ', e: '🌳', img: 'Tree', k: ['עץ', 'עצים'], s: ['לעץ יש {גזע} חזק ושורשים באדמה.', 'הענפים של העץ {מלאים} בעלים.', 'העץ {שותה} מים דרך השורשים.', 'על העץ גדלים {פירות} וגרות בו ציפורים.', 'העץ נותן לנו {צל} ביום חם.'] },
+  { t: 'התפוח', e: '🍎', img: 'Apple', k: ['תפוח', 'תפוחים'], s: ['התפוח הוא פרי {עגול} ומתוק.', 'התפוח גדל על {עץ}.', 'יש תפוחים {אדומים} וירוקים.', 'בתוך התפוח יש {גרעינים} קטנים.', 'תפוח הוא חטיף {טעים} ובריא.'] },
+  { t: 'הבננה', e: '🍌', img: 'Banana', k: ['בננה', 'בננות'], s: ['הבננה היא פרי {ארוך} וצהוב.', 'הבננה {מתקלפת} לפני שאוכלים אותה.', 'הבננה גדלה על עץ בארצות {חמות}.', 'הקופים {אוהבים} בננות.', 'בננה נותנת {כוח} לשחק.'] },
+  { t: 'המים', e: '💧', img: 'Water', k: ['מים'], s: ['המים {נחוצים} לכל החיות והצמחים.', 'אנחנו שותים מים כשאנחנו {צמאים}.', 'בים ובנהר יש הרבה {מים}.', 'המים יכולים {להפוך} לקרח כשקר מאוד.', 'מים הם {שקופים} ואין להם ריח.'] },
+  { t: 'המכונית', e: '🚗', img: 'Car', k: ['מכונית', 'מכוניות', 'רכב'], s: ['המכונית נוסעת על {ארבעה} גלגלים.', 'נוסעים במכונית מהבית אל {הגן}.', 'הנהג מסובב את {ההגה}.', 'כשהרמזור {אדום} המכונית עוצרת.', 'חגורת {הבטיחות} שומרת עלינו במכונית.'] },
+  { t: 'המטוס', e: '✈️', img: 'Airplane', k: ['מטוס', 'מטוסים', 'אווירון'], s: ['המטוס עף {גבוה} בשמיים.', 'למטוס יש {כנפיים} גדולות.', 'הטייס {נוהג} במטוס.', 'המטוס {נוחת} בשדה התעופה.', 'נוסעים במטוס למקומות {רחוקים}.'] },
+  { t: 'המשפחה', e: '👨‍👩‍👧', img: 'Family', k: ['משפחה', 'משפחות'], s: ['במשפחה יש {אמא} ואבא.', 'יש גם {אחים} ואחיות.', 'סבא וסבתא אוהבים את {הנכדים}.', 'בני המשפחה {עוזרים} זה לזה.', 'אנחנו {אוהבים} את המשפחה שלנו.'] }
+];
+const kgFind = topic => { const n = topic.replace(/[\u0591-\u05C7]/g, '').trim().replace(/^ה/, ''); return KG.find(x => x.k.includes(n)); };
+const kgPlain = x => x.s.map(t => t.replace(/[{}]/g, ''));
+// one question per sentence: the marked word is missing; wrong answers are marked words from other sentences
+function kgQuestions(kg) {
+  const mine = kg.s.map(t => t.match(/\{([^}]+)\}/)[1]), others = KG.flatMap(x => x.s.map(t => t.match(/\{([^}]+)\}/)[1]));
+  return kg.s.map((t, i) => {
+    const answer = mine[i], plain = t.replace(/[{}]/g, '');
+    const wrong = shuffle([...new Set([...mine, ...shuffle(others).slice(0, 6)])].filter(w => w !== answer && w.length >= 2)).slice(0, 3);
+    return { shown: t.replace(/\{[^}]+\}/, '___'), answer, options: shuffle([answer, ...wrong]), src: plain };
+  });
+}
+function drawKg() {
+  const box = $('kgBox'); box.classList.toggle('hidden', grade !== 'גן'); box.innerHTML = '';
+  if (grade !== 'גן') return;
+  KG.forEach(x => { const b = document.createElement('button'); b.className = 'alt kgchip'; b.innerHTML = '<span>' + x.e + '</span><small>' + x.t.replace(/^ה/, '') + '</small>'; b.onclick = () => { $('topicIn').value = x.t.replace(/^ה/, ''); $('topicGo').click(); }; box.append(b); });
 }
 let topicSrc = 'wiki';
 const hasKey = () => !!(localStorage.getItem(KEYNAME) || '').trim();
@@ -1164,7 +1254,13 @@ function summarizeSentences(sents, n, simple) {
 }
 // free source: Hebrew Wikipedia (text + pictures). Google has no free, allowed way to search from a web page.
 // how much text, how long a sentence, how simple, for each age group
-const AGE = { 'גן': { n: 5, len: 95, pool: 25, simple: true }, 'א׳–ב׳': { n: 6, len: 120, pool: 35, simple: true }, 'ג׳–ד׳': { n: 8, len: 160, pool: 60, simple: true }, 'ה׳–ו׳': { n: 10, len: 210, pool: 80 }, 'חטיבה': { n: 12, len: 260, pool: 100 } };
+// kindergarten: only the core of the topic - a short definition + a few very simple facts (no numbers, dates or foreign words)
+function shortenSentence(x) {
+  if (x.length <= 60) return x;
+  const m = x.match(/^(.{20,100}?)(?:,| –| - |;)/);
+  return m && m[1].split(' ').length >= 4 ? m[1].replace(/[,;–-]\s*$/, '') + '.' : x;
+}
+const AGE = { 'גן': { n: 4, len: 100, pool: 14, simple: true, core: true }, 'א׳–ב׳': { n: 6, len: 120, pool: 35, simple: true }, 'ג׳–ד׳': { n: 8, len: 160, pool: 60, simple: true }, 'ה׳–ו׳': { n: 10, len: 210, pool: 80 }, 'חטיבה': { n: 12, len: 260, pool: 100 } };
 async function wikiLesson(topic, gr) {
   const A = AGE[gr] || AGE['ה׳–ו׳'];
   const API = 'https://he.wikipedia.org/w/api.php';
@@ -1176,7 +1272,19 @@ async function wikiLesson(topic, gr) {
   const page = Object.values((pj.query && pj.query.pages) || {})[0];
   if (!page || !page.extract) return null;
   const body = page.extract.split(/\n==+ *(?:ראו גם|קישורים חיצוניים|הערות שוליים|לקריאה נוספת|מקורות|ביבליוגרפיה|הערות) *==+/)[0].replace(/^=+.*=+$/gm, ' ');
-  const sents = summarizeSentences(body.replace(/\([^)]*\)/g, '').replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').replace(/\s+([,.;:!?])/g, '$1').trim().split(/(?<=[.!?])\s+/).filter(x => x.split(' ').length >= 4 && x.length < A.len && !/:$/.test(x)).slice(0, A.pool), A.n, A.simple);
+  const raw = body.replace(/\([^)]*\)/g, '').replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').replace(/\s+([,.;:!?])/g, '$1').trim().split(/(?<=[.!?])\s+/);
+  const CONN = /^(?:ו?אולם|כמו כן|בנוסף|לכן|למעשה|עם זאת|מנגד|לעומת זאת|יתר על כן|כך|לדוגמה|למשל|בכל זאת|אף על פי|ואף|גם|אך|אבל|ו?כאשר|ו?אם)(?:\s|,)/;
+  const commas = x => (x.match(/,/g) || []).length;
+  let sents;
+  if (A.core) {   // kindergarten: complete, short, simple sentences only (the first one is the definition)
+    const tryPick = (maxLen, maxWords, maxCommas) => raw.map((x, i) => i === 0 ? shortenSentence(x) : x)
+      .filter(x => x.split(' ').length >= 4 && x.split(' ').length <= maxWords && x.length <= maxLen && commas(x) <= maxCommas && !/[0-9A-Za-z"״:]/.test(x) && !CONN.test(x)).slice(0, 40);
+    let pool = tryPick(90, 12, 1);
+    if (pool.length < 3) pool = tryPick(130, 16, 2);
+    sents = summarizeSentences(pool, A.n, true);
+  } else {
+    sents = summarizeSentences(raw.filter(x => x.split(' ').length >= 4 && x.length < A.len && !/:$/.test(x)).slice(0, A.pool), A.n, A.simple);
+  }
   const text = sents.join('\n').replace(/[\u0591-\u05C7]/g, '');   // no niqqud: easier to read and to type
   if (sents.length < 3) return null;
   let images = [];
@@ -1188,7 +1296,7 @@ async function wikiLesson(topic, gr) {
       Object.values((ij.query && ij.query.pages) || {}).forEach(pg => { const ii = pg.imageinfo && pg.imageinfo[0]; if (ii) images.push(ii.thumburl || ii.url); });
     } catch (e) {}
   }
-  images = [...new Set(images)].slice(0, 5);
+  images = [...new Set(images)].slice(0, A.core ? 2 : 5);
   return { title: page.title, text, images };
 }
 async function wikiImage(term) {
@@ -1224,7 +1332,18 @@ async function aiLesson(topic, gr) {
 }
 $('topicGo').onclick = async () => {
   const topic = $('topicIn').value.trim(); if (!topic) { $('topicMsg').textContent = 'כתבו קודם נושא'; return; }
+  P.pre = (grade === 'גן'); saveP();   // kindergarten = a child who cannot read yet
   $('topicGo').disabled = true;
+  if (grade === 'גן' && kgFind(topic)) {   // a ready, very simple lesson for children who cannot read yet
+    const kg = kgFind(topic);
+    $('topicMsg').textContent = 'מכין שיעור…';
+    const img = await wikiImage(kg.img), images = img ? [img] : [];
+    const text = kgPlain(kg).join('\n'), qs = kgQuestions(kg);
+    const l = load(); l.unshift({ title: kg.t.replace(/^ה/, ''), text, qs, images: images.length ? images : undefined, source: 'שיעור מוכן לגיל גן' }); save(l); renderLib();
+    $('topicModal').classList.add('hidden'); $('topicIn').value = ''; $('topicGo').disabled = false;
+    startGame(text, qs, null, images, null, 'שיעור מוכן לגיל גן');
+    return;
+  }
   if (!(hasKey() && topicSrc === 'ai')) {
     $('topicMsg').textContent = 'מחפש מידע ומסכם את העיקר…';
     try {
