@@ -1246,6 +1246,19 @@ function bestOption(heard, options) {
   });
   return score >= .6 ? best : null;
 }
+// one clear message per speech-recognition error code (always shows the code, so it is easy to report)
+function micError(code) {
+  const msg = {
+    'not-allowed': 'הגישה למיקרופון חסומה. לחצו על סמל המנעול שליד הכתובת ← מיקרופון ← אפשר, ורעננו את הדף.',
+    'service-not-allowed': 'הדפדפן לא מאפשר זיהוי דיבור באתר הזה. נסו ב-Chrome או ב-Edge.',
+    'audio-capture': 'לא נמצא מיקרופון במכשיר, או שהוא תפוס. בדקו שהוא מחובר ומופעל.',
+    'network': 'אין חיבור לשירות זיהוי הדיבור. בדקו אינטרנט. בדפדפנים בלי שירות של גוגל (כמו Brave) זה לא יעבוד, נסו Chrome או Edge.',
+    'no-speech': 'לא שמעתי כלום, נסו שוב 🎤',
+    'language-not-supported': 'זיהוי דיבור בעברית לא זמין בדפדפן הזה.',
+    'aborted': 'ההאזנה הופסקה.'
+  }[code] || 'לא הצלחתי להקשיב.';
+  return msg + (code === 'no-speech' ? '' : ' (שגיאה: ' + code + ')');
+}
 function listenForAnswer() {
   const SR = getSR();
   if (!SR) return tell('הדפדפן הזה לא יודע להבין דיבור. כדאי לנסות ב-Chrome או ב-Edge.');
@@ -1262,9 +1275,9 @@ function listenForAnswer() {
     const b = opt && [...$('area').querySelectorAll('button')].find(x => x.textContent === opt && !x.disabled);
     if (b) b.click(); else $('fb').textContent = 'שמעתי: "' + alts[0] + '". לא הבנתי, נסו שוב 🎤';
   };
-  rec.onerror = e => { $('fb').textContent = e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'צריך לאשר לאתר להשתמש במיקרופון.' : e.error === 'no-speech' ? 'לא שמעתי כלום, נסו שוב 🎤' : 'לא הצלחתי להקשיב (' + e.error + ')'; done(); };
+  rec.onerror = e => { $('fb').textContent = micError(e.error); done(); };
   rec.onend = done;
-  try { rec.start(); } catch (e) { done(); }
+  try { rec.start(); } catch (e) { $('fb').textContent = 'לא ניתן להפעיל האזנה (' + e.name + ')'; done(); }
 }
 $('micBtn').onclick = listenForAnswer;
 // learning card with a short word/phrase: the child says it, the app checks and celebrates
@@ -1286,7 +1299,7 @@ $('lSay').onclick = () => {
       const line = 'כמעט! נסו להגיד שוב: ' + word; $('learnSay').textContent = line + ' (שמעתי: ' + alts[0] + ')'; speak('נסו להגיד שוב ' + word, true);
     }
   };
-  rec.onerror = e => { $('learnSay').textContent = e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'צריך לאשר לאתר להשתמש במיקרופון.' : e.error === 'no-speech' ? 'לא שמעתי כלום, נסו שוב 🎤' : 'לא הצלחתי להקשיב (' + e.error + ')'; done(); };
+  rec.onerror = e => { $('learnSay').textContent = micError(e.error); done(); };
   rec.onend = done;
   try { rec.start(); } catch (e) { done(); }
 };
