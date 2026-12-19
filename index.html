@@ -255,6 +255,10 @@ body.talking .mate .mouth { display:block; animation:talk .17s ease-in-out infin
 @keyframes talk { from { transform:translate(-50%,-50%) scaleY(.12); } 50% { transform:translate(-50%,-50%) scaleY(.7); } to { transform:translate(-50%,-50%) scaleY(1); } }
 body.talking .mate .pm { animation:chat .34s ease-in-out infinite alternate; }
 @keyframes chat { from { transform:translateY(0) rotate(-1.5deg); } to { transform:translateY(-3px) rotate(1.5deg); } }
+#micBtn { font-size:1.1rem !important; padding:12px 20px !important; margin-inline-start:8px; background:linear-gradient(180deg,#f472b6,#db2777); box-shadow:0 3px 0 #9d174d !important; }
+#micBtn.listening { animation:mic .8s ease-in-out infinite alternate; }
+@keyframes mic { from { box-shadow:0 0 0 0 #f472b688, 0 3px 0 #9d174d; } to { box-shadow:0 0 0 12px #f472b600, 0 3px 0 #9d174d; } }
+#game.pre #micBtn { font-size:1.5rem !important; padding:16px 26px !important; }
 </style>
 </head>
 <body>
@@ -411,7 +415,7 @@ body.talking .mate .pm { animation:chat .34s ease-in-out infinite alternate; }
       <img id="qImg" class="pimg hidden" alt="" referrerpolicy="no-referrer" onerror="this.classList.add('hidden')" style="max-height:170px;margin:0 auto 10px">
       <div class="q" id="qtext" dir="auto"></div>
       <div id="area"></div>
-      <div class="center" style="margin-top:8px"><button class="alt mini" id="hintBtn">💡 עזרה מהחבר · 5🪙</button><button class="mini hidden" id="replayBtn">🔊 שמע שוב</button></div>
+      <div class="center" style="margin-top:8px"><button class="alt mini" id="hintBtn">💡 עזרה מהחבר · 5🪙</button><button class="mini hidden" id="replayBtn">🔊 שמע שוב</button><button class="mini hidden" id="micBtn">🎤 ענו בקול</button></div>
       <p id="fb" class="center" style="font-weight:700;min-height:1.5em;white-space:pre-line"></p>
     </div>
   </section>
@@ -1117,7 +1121,7 @@ function nextQ() {
   const mode = q.retried || P.pre ? 'choose' : ['choose', 'type', 'catch'][G.n % 3];
   q.mode = mode === 'type' && !typeable ? 'choose' : mode; G.n++; G.locked = false; G.hinted = false;
   $('tag').classList.toggle('hidden', !q.retried); $('tag').textContent = '🔁 ניסיון נוסף';
-  $('fb').textContent = ''; $('hintBtn').classList.toggle('hidden', !!P.pre); $('replayBtn').classList.toggle('hidden', !(P.pre || q.say));
+  $('fb').textContent = ''; $('hintBtn').classList.toggle('hidden', !!P.pre); $('replayBtn').classList.toggle('hidden', !(P.pre || q.say)); $('micBtn').classList.toggle('hidden', !getSR());
   $('qImg').classList.toggle('hidden', !q.img); if (q.img) $('qImg').src = q.img;
   const qt = $('qtext'); qt.innerHTML = '';
   q.shown.split('___').forEach((part, k, arr) => {
@@ -1163,7 +1167,7 @@ async function readQuestion(q) {
   }
 }
 function resolve(ok, btn, timeout) {
-  if (G.locked) return; G.locked = true; clearTimeout(G.timer); $('hintBtn').classList.add('hidden'); $('replayBtn').classList.add('hidden');
+  if (G.locked) return; G.locked = true; clearTimeout(G.timer); $('hintBtn').classList.add('hidden'); $('replayBtn').classList.add('hidden'); $('micBtn').classList.add('hidden');
   const q = G.cur;
   const blank = $('blank'); if (blank) blank.textContent = q.answer;
   [...$('area').querySelectorAll('button')].forEach(b => { if (b.textContent === q.answer) b.classList.add('right'); });
@@ -1189,6 +1193,46 @@ function resolve(ok, btn, timeout) {
     hud(); setTimeout(() => (G.hearts <= 0 ? endGame(false) : nextQ()), smart ? 5500 : 2600);
   }
 }
+/* ---------- answer by voice (browser speech recognition) ---------- */
+const getSR = () => window.SpeechRecognition || window.webkitSpeechRecognition;
+const normHeard = t => t.replace(/[\u0591-\u05C7]/g, '').replace(/[^\p{L}\p{N}\s]/gu, '').toLowerCase().trim();
+function lev(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+function bestOption(heard, options) {
+  heard = normHeard(heard); if (!heard) return null;
+  let best = null, score = 0;
+  options.forEach(o => {
+    const n = normHeard(o); if (!n) return;
+    let sim = n === heard ? 1 : (heard.split(/\s+/).includes(n) || n.split(/\s+/).includes(heard)) ? .92 : 1 - lev(n, heard) / Math.max(n.length, heard.length);
+    if (sim > score) { score = sim; best = o; }
+  });
+  return score >= .6 ? best : null;
+}
+function listenForAnswer() {
+  const SR = getSR();
+  if (!SR) return tell('הדפדפן הזה לא יודע להבין דיבור. כדאי לנסות ב-Chrome או ב-Edge.');
+  if (!G || G.locked || !G.cur) return;
+  if (window.speechSynthesis) speechSynthesis.cancel();
+  const q = G.cur, btn = $('micBtn'), rec = new SR();
+  rec.lang = q.options.every(o => langOf(o) === 'en-US') ? 'en-US' : 'he-IL'; rec.interimResults = false; rec.maxAlternatives = 5;
+  btn.classList.add('listening'); btn.textContent = '🎤 מקשיב…';
+  const done = () => { btn.classList.remove('listening'); btn.textContent = '🎤 ענו בקול'; };
+  rec.onresult = e => {
+    const alts = [...e.results[0]].map(a => a.transcript);
+    if (q.mode === 'type') { $('ans').value = alts[0]; $('go').click(); return; }
+    const opt = alts.map(a => bestOption(a, q.options)).find(Boolean);
+    const b = opt && [...$('area').querySelectorAll('button')].find(x => x.textContent === opt && !x.disabled);
+    if (b) b.click(); else $('fb').textContent = 'שמעתי: "' + alts[0] + '". לא הבנתי, נסו שוב 🎤';
+  };
+  rec.onerror = e => { $('fb').textContent = e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'צריך לאשר לאתר להשתמש במיקרופון.' : e.error === 'no-speech' ? 'לא שמעתי כלום, נסו שוב 🎤' : 'לא הצלחתי להקשיב (' + e.error + ')'; done(); };
+  rec.onend = done;
+  try { rec.start(); } catch (e) { done(); }
+}
+$('micBtn').onclick = listenForAnswer;
 $('replayBtn').onclick = () => { if (G && G.cur && !G.locked) { if (G.cur.say) speak(G.cur.say, true); else readQuestion(G.cur); } };
 $('hintBtn').onclick = () => {
   if (G.locked) return;
