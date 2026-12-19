@@ -913,8 +913,11 @@ const fmt = (t, extra = {}) => t.replace('{name}', P.name).replace('{n}', extra.
 const today = () => new Date().toISOString().slice(0, 10);
 
 // speak and wait until finished (used to read a question and its answers one by one, for children who cannot read yet)
-const talkOn = () => document.body.classList.add('talking');
-const talkOff = () => setTimeout(() => { if (!window.speechSynthesis || !speechSynthesis.speaking) document.body.classList.remove('talking'); }, 80);
+var micIgnoreUntil = 0;   // the microphone ignores what it hears while the app speaks (and a moment after)
+const talkOn = () => { micIgnoreUntil = Infinity; document.body.classList.add('talking'); };
+// safety net: the 'talking' look must never stay on when nothing is being spoken
+setInterval(() => { if (document.body.classList.contains('talking') && !(window.speechSynthesis && speechSynthesis.speaking)) document.body.classList.remove('talking'); }, 400);
+const talkOff = () => setTimeout(() => { if (!window.speechSynthesis || !speechSynthesis.speaking) { document.body.classList.remove('talking'); micIgnoreUntil = Date.now() + 1300; } }, 80);
 // kindergarten mode: a small child's voice (high pitch, a little slower); other modes: normal voice
 // Only a LOCAL voice of the right language is picked by hand; otherwise the device chooses by language (a remote "Google" voice can stay silent).
 function pickVoice(lang) {
@@ -935,7 +938,7 @@ function say_(text, wait, force) {
     const go = plain => {
       const u = new SpeechSynthesisUtterance(clean_); u.lang = lang;
       if (!plain) { u.pitch = P.pre ? 1.9 : 1.1; u.rate = P.pre ? .82 : 1; const v = pickVoice(lang); if (v) u.voice = v; }
-      u.onstart = () => { started = true; talkOn(); }; u.onend = u.onerror = ev => { if (ev && ev.error === 'interrupted') return; finish(); };
+      u.onstart = () => { started = true; talkOn(); }; u.onend = u.onerror = ev => { talkOff(); if (ev && (ev.error === 'interrupted' || ev.error === 'canceled')) return; finish(); };
       speechSynthesis.speak(u);
     };
     const busy = speechSynthesis.speaking || speechSynthesis.pending;
@@ -1116,7 +1119,7 @@ function renderPoint(first) {
   kidReact('nod', 'learnKid');
   const ptxt = pt.replace(/\*\*/g, '');
   $('lSay').classList.toggle('hidden', !(getSR() && ptxt.split(/\s+/).length <= 3 && ptxt.length <= 24));   // short word: the child can say it
-  $('lSay').textContent = '🎤 אמרו את המילה';
+  syncMicUI();
   $('learnSay').textContent = line; speak(P.pre || langOf(ptxt) === 'en-US' ? ptxt : line + ' ' + ptxt, true);
 }
 $('lNext').onclick = () => { if (L.i < L.pts.length - 1) { L.i++; renderPoint(); } else { speechSynthesis.cancel(); startBattle(L.text, L.ready); } };
@@ -1259,50 +1262,68 @@ function micError(code) {
   }[code] || 'לא הצלחתי להקשיב.';
   return msg + (code === 'no-speech' ? '' : ' (שגיאה: ' + code + ')');
 }
-function listenForAnswer() {
-  const SR = getSR();
-  if (!SR) return tell('הדפדפן הזה לא יודע להבין דיבור. כדאי לנסות ב-Chrome או ב-Edge.');
-  if (!G || G.locked || !G.cur) return;
-  if (window.speechSynthesis) speechSynthesis.cancel();
-  const q = G.cur, btn = $('micBtn'), rec = new SR();
-  rec.lang = q.options.every(o => langOf(o) === 'en-US') ? 'en-US' : 'he-IL'; rec.interimResults = false; rec.maxAlternatives = 5;
-  btn.classList.add('listening'); btn.textContent = '🎤 מקשיב…';
-  const done = () => { btn.classList.remove('listening'); btn.textContent = '🎤 ענו בקול'; };
-  rec.onresult = e => {
-    const alts = [...e.results[0]].map(a => a.transcript);
-    if (q.mode === 'type') { $('ans').value = alts[0]; $('go').click(); return; }
-    const opt = alts.map(a => bestOption(a, q.options)).find(Boolean);
-    const b = opt && [...$('area').querySelectorAll('button')].find(x => x.textContent === opt && !x.disabled);
-    if (b) b.click(); else $('fb').textContent = 'שמעתי: "' + alts[0] + '". לא הבנתי, נסו שוב 🎤';
-  };
-  rec.onerror = e => { $('fb').textContent = micError(e.error); done(); };
-  rec.onend = done;
-  try { rec.start(); } catch (e) { $('fb').textContent = 'לא ניתן להפעיל האזנה (' + e.name + ')'; done(); }
+/* The microphone is opened ONCE (one permission request) and stays open for the whole session:
+   learning cards and every question, until the child/parent turns it off. */
+const mic = { on: false, rec: null, stream: null };
+function micMsg(t) { if (!$('game').classList.contains('hidden')) $('fb').textContent = t; else if (!$('learn').classList.contains('hidden')) $('learnSay').textContent = t; else tell(t); }
+function syncMicUI() {
+  [['micBtn', '🎤 ענו בקול'], ['lSay', '🎤 אמרו את המילה']].forEach(([id, off]) => {
+    const b = $(id); b.classList.toggle('listening', mic.on); b.textContent = mic.on ? '🎤 המיקרופון פתוח · לחצו לכיבוי' : off;
+  });
 }
-$('micBtn').onclick = listenForAnswer;
-// learning card with a short word/phrase: the child says it, the app checks and celebrates
-$('lSay').onclick = () => {
-  const SR = getSR(); if (!SR || !L) return;
-  const word = L.pts[L.i].replace(/\*\*/g, ''), btn = $('lSay'), rec = new SR();
-  if (window.speechSynthesis) speechSynthesis.cancel();
-  rec.lang = langOf(word); rec.interimResults = false; rec.maxAlternatives = 5;
-  btn.classList.add('listening'); btn.textContent = '🎤 מקשיב…';
-  const done = () => { btn.classList.remove('listening'); btn.textContent = '🎤 אמרו את המילה'; };
-  rec.onresult = e => {
-    const alts = [...e.results[0]].map(a => a.transcript);
-    if (alts.some(a => bestOption(a, [word]))) {
-      L.said = L.said || new Set(); const first = !L.said.has(L.i); L.said.add(L.i);
-      if (first) { P.coins += 1; saveP(); }
-      const line = fmt(pick(['יפה מאוד {name}! אמרת "' + word + '" 🎉', 'כל הכבוד {name}! בדיוק ככה 👏', 'מעולה! אמרת "' + word + '" נכון ⭐']));
-      $('learnSay').textContent = line + (first ? ' (+1 🪙)' : ''); speak(line, true); kidReact('cheer', 'learnKid');
-    } else {
-      const line = 'כמעט! נסו להגיד שוב: ' + word; $('learnSay').textContent = line + ' (שמעתי: ' + alts[0] + ')'; speak('נסו להגיד שוב ' + word, true);
-    }
+function battleHeard(alts) {
+  const q = G && G.cur; if (!q || G.locked) return;
+  if (q.mode === 'type') { $('ans').value = alts[0]; $('go').click(); return; }
+  const opt = alts.map(a => bestOption(a, q.options)).find(Boolean);
+  const b = opt && [...$('area').querySelectorAll('button')].find(x => x.textContent === opt && !x.disabled);
+  if (b) b.click(); else $('fb').textContent = 'שמעתי: "' + alts[0] + '". לא הבנתי, נסו שוב 🎤';
+}
+function learnHeard(alts) {
+  if (!L || $('lSay').classList.contains('hidden')) return;   // only for short words
+  const word = L.pts[L.i].replace(/\*\*/g, '');
+  if (alts.some(a => bestOption(a, [word]))) {
+    L.said = L.said || new Set(); const first = !L.said.has(L.i); L.said.add(L.i);
+    if (first) { P.coins += 1; saveP(); }
+    const line = fmt(pick(['יפה מאוד {name}! אמרת "' + word + '" 🎉', 'כל הכבוד {name}! בדיוק ככה 👏', 'מעולה! אמרת "' + word + '" נכון ⭐']));
+    $('learnSay').textContent = line + (first ? ' (+1 🪙)' : ''); speak(line, true); kidReact('cheer', 'learnKid');
+  } else { $('learnSay').textContent = 'כמעט! נסו להגיד שוב: ' + word + ' (שמעתי: ' + alts[0] + ')'; }
+}
+function handleHeard(alts) {
+  if (Date.now() < micIgnoreUntil || (window.speechSynthesis && speechSynthesis.speaking)) return;
+  if (!$('game').classList.contains('hidden')) battleHeard(alts);
+  else if (!$('learn').classList.contains('hidden')) learnHeard(alts);
+}
+function micLang() {
+  if (!$('game').classList.contains('hidden') && G && G.cur) return G.cur.options.every(o => langOf(o) === 'en-US') ? 'en-US' : 'he-IL';
+  if (!$('learn').classList.contains('hidden') && L) return langOf(L.pts[L.i]);
+  return 'he-IL';
+}
+function runRec() {
+  if (!mic.on) return;
+  const SR = getSR(), rec = new SR(); mic.rec = rec;
+  rec.lang = micLang(); rec.continuous = true; rec.interimResults = false; rec.maxAlternatives = 5;
+  rec.onresult = e => { const r = e.results[e.results.length - 1]; if (r.isFinal) handleHeard([...r].map(a => a.transcript)); };
+  rec.onerror = e => {
+    if (e.error === 'no-speech' || e.error === 'aborted') return;
+    if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(e.error)) micStop();
+    micMsg(micError(e.error));
   };
-  rec.onerror = e => { $('learnSay').textContent = micError(e.error); done(); };
-  rec.onend = done;
-  try { rec.start(); } catch (e) { done(); }
-};
+  rec.onend = () => { if (mic.on) setTimeout(runRec, 250); };   // the browser ends listening after a while: continue silently
+  try { rec.start(); } catch (e) { setTimeout(runRec, 600); }
+}
+async function micStart() {
+  if (!getSR()) return tell('הדפדפן הזה לא יודע להבין דיבור. כדאי לנסות ב-Chrome או ב-Edge.');
+  try { mic.stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }   // one permission request; the open stream keeps it for the session
+  catch (e) { return micMsg(micError(e.name === 'NotFoundError' ? 'audio-capture' : 'not-allowed')); }
+  mic.on = true; syncMicUI(); if (window.speechSynthesis) speechSynthesis.cancel(); runRec();
+}
+function micStop() {
+  mic.on = false; try { mic.rec && mic.rec.abort(); } catch (e) {}
+  if (mic.stream) mic.stream.getTracks().forEach(t => t.stop()); mic.stream = null; syncMicUI();
+}
+const micToggle = () => (mic.on ? micStop() : micStart());
+$('micBtn').onclick = micToggle;
+$('lSay').onclick = micToggle;
 $('replayBtn').onclick = () => { if (G && G.cur && !G.locked) { if (G.cur.say) speak(G.cur.say, true); else readQuestion(G.cur); } };
 $('hintBtn').onclick = () => {
   if (G.locked) return;
