@@ -1064,7 +1064,7 @@ function renderPoint(first) {
   $('dots').innerHTML = L.pts.map((_, k) => `<span class="dot ${k === L.i ? 'on' : ''}"></span>`).join('');
   $('lPrev').style.visibility = L.i ? 'visible' : 'hidden';
   $('lNext').textContent = last ? 'מוכנים לקרב! ⚔️' : 'הבנתי ⬅️';
-  const line = first ? fmt(`${P.name}, לפני הקרב נלמד ביחד את הדברים החשובים. קראו לאט, אני איתכם! 📚`) : last ? fmt('זו הנקודה האחרונה! בקרב אשאל על כל מה שלמדנו כאן, {name}.') : `נקודה ${L.i + 1} מתוך ${n}. שימו לב למילים המסומנות!`;
+  const line = first ? fmt(`${P.name}, לפני הקרב נלמד ביחד את הדברים החשובים. קראו לאט, אני איתכם! 📚`) : last ? fmt('בקרב אשאל על כל מה שלמדנו כאן, {name}.') : 'שימו לב למילים המסומנות!';
   const ptxt = pt.replace(/\*\*/g, '');
   $('learnSay').textContent = line; speak(P.pre || langOf(ptxt) === 'en-US' ? ptxt : line + ' ' + ptxt, true);
 }
