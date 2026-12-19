@@ -262,7 +262,7 @@ input:focus, textarea:focus { border-color:var(--pri) !important; box-shadow:0 0
     <div class="tiles">
       <label class="tile main" for="file"><span class="ti"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span><span><b>צילום או העלאת תמונה</b><small>דף לימוד, ספר, לוח, תמונות עם מילים</small></span></label>
       <input id="file" type="file" accept="image/*" capture="environment" class="hidden">
-      <button class="tile main ai" id="topicTile"><span class="ti"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8zM5 16l.6 1.4L7 18l-1.4.6L5 20l-.6-1.4L3 18l1.4-.6z"/></svg></span><span><b>מה בא לך ללמוד?</b><small>כתבו נושא, והחבר ילמד אתכם את העיקר (חינם, מוויקיפדיה)</small></span></button>
+      <button class="tile main ai" id="topicTile"><span class="ti"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8zM5 16l.6 1.4L7 18l-1.4.6L5 20l-.6-1.4L3 18l1.4-.6z"/></svg></span><span><b>מה בא לך ללמוד?</b><small>כתבו נושא, והחבר ילמד אתכם את העיקר (חינם: מחפשים ומסכמים)</small></span></button>
       <button class="tile" id="pasteBtn"><span class="ti"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg></span><b>הקלדה</b></button>
       <label class="tile" for="txtFile"><span class="ti"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/></svg></span><b>קובץ טקסט</b></label>
       <input id="txtFile" type="file" accept=".txt,.md,text/plain" class="hidden">
@@ -1135,10 +1135,11 @@ let topicSrc = 'wiki';
 const hasKey = () => !!(localStorage.getItem(KEYNAME) || '').trim();
 function drawSrc() {
   $('srcBox').classList.toggle('hidden', !hasKey());
-  $('gradeBox').classList.toggle('hidden', !(hasKey() && topicSrc === 'ai'));
+  drawGrades();
+  $('gradeBox').classList.remove('hidden');
   $('srcChips').innerHTML = '';
   [['wiki', 'ויקיפדיה (חינם)'], ['ai', 'AI (Claude, בתשלום)']].forEach(([k, t]) => { const b = document.createElement('button'); b.className = k === topicSrc ? 'mini' : 'alt mini'; b.textContent = t; b.onclick = () => { topicSrc = k; drawSrc(); }; $('srcChips').append(b); });
-  $('srcNote').textContent = topicSrc === 'ai' && hasKey() ? 'Claude יכתוב שיעור מותאם לגיל, ויעלה כמה אגורות.' : 'המידע מגיע מוויקיפדיה העברית (חינם). כדאי שמבוגר יעבור על התוכן.';
+  $('srcNote').textContent = topicSrc === 'ai' && hasKey() ? 'Claude יכתוב שיעור מותאם לגיל, ויעלה כמה אגורות.' : 'מחפשים בוויקיפדיה העברית (חינם) ומקצרים ומפשטים לפי הגיל. כדאי שמבוגר יעבור על התוכן.';
 }
 $('topicTile').onclick = () => {
   if (!hasKey()) topicSrc = 'wiki';
@@ -1146,8 +1147,26 @@ $('topicTile').onclick = () => {
 };
 $('topicCancel').onclick = () => $('topicModal').classList.add('hidden');
 $('topicIn').onkeydown = e => { if (e.key === 'Enter') $('topicGo').click(); };
+// free "summary": keep the most informative sentences (frequent topic words, early sentences, not too long), in original order
+const HE_STOP = new Set('של על את עם כל או גם לא הוא היא הם הן אל זה זו אשר כי אם בין כמו לפי מן עד אבל יש היה היו להיות כך אחד אחת שהוא שהיא אותו אותה מאוד רק כבר עוד אחרי לפני תוך ידי'.split(' '));
+function summarizeSentences(sents, n, simple) {
+  if (sents.length <= n) return sents;
+  const words = x => x.split(/\s+/).map(w => clean(w).replace(/^[והבלמכש]{1,2}(?=.{3,})/, '')).filter(w => w.length >= 3 && !HE_STOP.has(w));
+  const freq = {}; sents.forEach(x => new Set(words(x)).forEach(w => freq[w] = (freq[w] || 0) + 1));
+  const scored = sents.map((x, i) => {
+    const ws = words(x); if (!ws.length) return { i, sc: 0 };
+    const topic = ws.reduce((a, w) => a + (freq[w] > 1 ? freq[w] : 0), 0) / Math.pow(ws.length, .7);
+    const longRatio = x.split(' ').filter(w => clean(w).length >= 8).length / x.split(' ').length;
+    return { i, sc: topic * (i < 3 ? 1.5 : 1) * (x.length > 170 ? .8 : 1) * (simple ? 1 - Math.min(.7, longRatio * 1.5) : 1) };
+  });
+  const keep = new Set([0, ...scored.slice(1).sort((a, b) => b.sc - a.sc).slice(0, n - 1).map(o => o.i)]);
+  return sents.filter((_, i) => keep.has(i));
+}
 // free source: Hebrew Wikipedia (text + pictures). Google has no free, allowed way to search from a web page.
-async function wikiLesson(topic) {
+// how much text, how long a sentence, how simple, for each age group
+const AGE = { 'גן': { n: 5, len: 95, pool: 25, simple: true }, 'א׳–ב׳': { n: 6, len: 120, pool: 35, simple: true }, 'ג׳–ד׳': { n: 8, len: 160, pool: 60, simple: true }, 'ה׳–ו׳': { n: 10, len: 210, pool: 80 }, 'חטיבה': { n: 12, len: 260, pool: 100 } };
+async function wikiLesson(topic, gr) {
+  const A = AGE[gr] || AGE['ה׳–ו׳'];
   const API = 'https://he.wikipedia.org/w/api.php';
   const get = async params => { const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 9000); try { const r = await fetch(API + '?' + new URLSearchParams({ format: 'json', origin: '*', ...params }), { signal: ctl.signal }); return await r.json(); } finally { clearTimeout(t); } };
   const found = ((await get({ action: 'query', list: 'search', srsearch: topic, srlimit: '5' })).query || {}).search || [];
@@ -1157,8 +1176,8 @@ async function wikiLesson(topic) {
   const page = Object.values((pj.query && pj.query.pages) || {})[0];
   if (!page || !page.extract) return null;
   const body = page.extract.split(/\n==+ *(?:ראו גם|קישורים חיצוניים|הערות שוליים|לקריאה נוספת|מקורות|ביבליוגרפיה|הערות) *==+/)[0].replace(/^=+.*=+$/gm, ' ');
-  const sents = body.replace(/\([^)]*\)/g, '').replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s+/).filter(x => x.split(' ').length >= 4 && x.length < 230);
-  const text = sents.slice(0, 12).join('\n').replace(/[\u0591-\u05C7]/g, '');   // no niqqud: easier to read and to type
+  const sents = summarizeSentences(body.replace(/\([^)]*\)/g, '').replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').replace(/\s+([,.;:!?])/g, '$1').trim().split(/(?<=[.!?])\s+/).filter(x => x.split(' ').length >= 4 && x.length < A.len && !/:$/.test(x)).slice(0, A.pool), A.n, A.simple);
+  const text = sents.join('\n').replace(/[\u0591-\u05C7]/g, '');   // no niqqud: easier to read and to type
   if (sents.length < 3) return null;
   let images = [];
   if (page.thumbnail) images.push(page.thumbnail.source);
@@ -1207,9 +1226,9 @@ $('topicGo').onclick = async () => {
   const topic = $('topicIn').value.trim(); if (!topic) { $('topicMsg').textContent = 'כתבו קודם נושא'; return; }
   $('topicGo').disabled = true;
   if (!(hasKey() && topicSrc === 'ai')) {
-    $('topicMsg').textContent = 'מחפש מידע על הנושא…';
+    $('topicMsg').textContent = 'מחפש מידע ומסכם את העיקר…';
     try {
-      const w = await wikiLesson(topic);
+      const w = await wikiLesson(topic, grade);
       if (!w) { $('topicMsg').textContent = 'לא מצאנו מספיק מידע. נסו לכתוב את הנושא אחרת 🙂'; $('topicGo').disabled = false; return; }
       const l = load(); l.unshift({ title: w.title, text: w.text, images: w.images.length ? w.images : undefined, source: 'ויקיפדיה' }); save(l); renderLib();
       $('topicModal').classList.add('hidden'); $('topicIn').value = '';
