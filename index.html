@@ -834,12 +834,15 @@ const FOES = { robot: 'מגה-בוט', virus: 'הוירוס הסגול', hackerb
 // the low-res copies in the optional EMB block (end of file) are used instead.
 document.addEventListener('error', ev => {
   const im = ev.target; if (!(im instanceof HTMLImageElement)) return;
-  const path = im.getAttribute('src') || '';
-  if (typeof EMB !== 'undefined' && EMB[path]) { im.src = EMB[path]; return; }
+  const path = im.dataset.p || im.getAttribute('src') || '';   // some viewers rewrite src, so the real path is kept in data-p
+  if (typeof EMB !== 'undefined' && EMB[path]) { im.removeAttribute('data-p'); im.src = EMB[path]; return; }
   if (/^enemies\/.+\.png$/.test(path)) { im.classList.add('card'); im.setAttribute('src', path.replace(/\.png$/, '.jpg')); }
 }, true);
 const kids = () => [1, 2, 3, 4].map(i => `avatars/kid${i}.jpg`);
-const foeHTML = k => `<img class="foeimg" src="enemies/${k}.png" alt="">`;
+// which file each enemy has: png = transparent cut-out (shown without a frame), jpg = framed card.
+// Put a new file in enemies/ and change the extension here (and run build_assets.py).
+const FOE_FILES = { robot: 'png', hackerboy: 'png', virus: 'jpg', hackergirl: 'jpg' };
+const foeHTML = k => { const ext = FOE_FILES[k] || 'jpg', path = `enemies/${k}.${ext}`; return `<img class="foeimg${ext === 'jpg' ? ' card' : ''}" src="${path}" data-p="${path}" alt="">`; };
 const kidSrc = () => kids()[(P && P.kid) || 0];
 
 /* ---------- companion / profile ---------- */
@@ -885,13 +888,23 @@ const today = () => new Date().toISOString().slice(0, 10);
 // speak and wait until finished (used to read a question and its answers one by one, for children who cannot read yet)
 const talkOn = () => document.body.classList.add('talking');
 const talkOff = () => setTimeout(() => { if (!window.speechSynthesis || !speechSynthesis.speaking) document.body.classList.remove('talking'); }, 80);
+// kindergarten mode: a small child's voice (high pitch, a little slower); other modes: normal voice
+function pickVoice(lang) {
+  const vs = speechSynthesis.getVoices().filter(v => v.lang.toLowerCase().replace('_', '-').startsWith(lang.slice(0, 2).toLowerCase()));
+  return vs.find(v => /female|woman|girl|hila|carmit|zira|samantha|google/i.test(v.name)) || vs[0];
+}
+function voiceStyle(u) {
+  if (P && P.pre) { u.pitch = 1.9; u.rate = .82; } else { u.pitch = 1.1; u.rate = 1; }
+  const v = pickVoice(u.lang); if (v) u.voice = v;
+}
+if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => {};
 const langOf = t => /[A-Za-z]/.test(t) && !/[\u0590-\u05FF]/.test(t) ? 'en-US' : 'he-IL';
 function speakP(t) {
   return new Promise(res => {
     if (!P || !window.speechSynthesis) return res();
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(t.replace(/[\u{1F000}-\u{1FFFF}\u2600-\u27BF\u2B50]/gu, '').replace(/___/g, 'מה חסר'));
-    u.lang = langOf(t); u.onstart = talkOn; u.onend = u.onerror = () => { talkOff(); res(); };
+    u.lang = langOf(t); voiceStyle(u); u.onstart = talkOn; u.onend = u.onerror = () => { talkOff(); res(); };
     speechSynthesis.speak(u); setTimeout(res, 9000);
   });
 }
@@ -899,7 +912,7 @@ function speak(t, force) {
   if (!P || (!P.sound && !P.pre && !force) || !window.speechSynthesis) return;
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(t.replace(/[\u{1F000}-\u{1FFFF}\u2600-\u27BF\u2B50]/gu, '').replace(/___/g, 'חסר'));
-  u.lang = langOf(t); u.onstart = talkOn; u.onend = u.onerror = talkOff; speechSynthesis.speak(u);
+  u.lang = langOf(t); voiceStyle(u); u.onstart = talkOn; u.onend = u.onerror = talkOff; speechSynthesis.speak(u);
 }
 function bounce(el) { el.classList.remove('bounce'); void el.offsetWidth; el.classList.add('bounce'); }
 function say(cat, extra) {
@@ -1070,7 +1083,7 @@ function renderPoint(first) {
 }
 $('lNext').onclick = () => { if (L.i < L.pts.length - 1) { L.i++; renderPoint(); } else { speechSynthesis.cancel(); startBattle(L.text, L.ready); } };
 $('lPrev').onclick = () => { if (L.i) { L.i--; renderPoint(); } };
-$('lSpeak').onclick = () => { if (window.speechSynthesis) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(L.pts[L.i].replace(/\*\*/g, '')); u.lang = langOf(u.text); speechSynthesis.speak(u); } };
+$('lSpeak').onclick = () => { if (window.speechSynthesis) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(L.pts[L.i].replace(/\*\*/g, '')); u.lang = langOf(u.text); voiceStyle(u); u.onstart = talkOn; u.onend = u.onerror = talkOff; speechSynthesis.speak(u); } };
 $('lSkip').onclick = () => { if (window.speechSynthesis) speechSynthesis.cancel(); startBattle(L.text, L.ready); };
 
 function startBattle(text, ready) {
