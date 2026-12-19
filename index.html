@@ -259,6 +259,16 @@ body.talking .mate .pm { animation:chat .34s ease-in-out infinite alternate; }
 #micBtn.listening { animation:mic .8s ease-in-out infinite alternate; }
 @keyframes mic { from { box-shadow:0 0 0 0 #f472b688, 0 3px 0 #9d174d; } to { box-shadow:0 0 0 12px #f472b600, 0 3px 0 #9d174d; } }
 #game.pre #micBtn { font-size:1.5rem !important; padding:16px 26px !important; }
+/* ===== the player's character is alive ===== */
+.pw .avatar { animation:kidIdle 3.4s ease-in-out infinite; transform-origin:50% 90%; }
+@keyframes kidIdle { 0%,100% { transform:translateY(0) scale(1) rotate(0); } 50% { transform:translateY(-3px) scale(1.035) rotate(-1.2deg); } }
+.pw .avatar.cheer { animation:kidCheer .9s ease-out; }
+@keyframes kidCheer { 0% { transform:translateY(0) scale(1); } 20% { transform:translateY(-30px) scale(1.12) rotate(-9deg); } 45% { transform:translateY(0) scale(.96) rotate(6deg); } 65% { transform:translateY(-14px) scale(1.07) rotate(-5deg); } 100% { transform:translateY(0) scale(1) rotate(0); } }
+.pw .avatar.oops { animation:kidOops .7s ease-in-out; filter:saturate(.7); }
+@keyframes kidOops { 0%,100% { transform:translateX(0) rotate(0); } 15% { transform:translateX(-9px) rotate(-7deg); } 35% { transform:translateX(9px) rotate(7deg); } 55% { transform:translateX(-6px) rotate(-4deg); } 75% { transform:translateX(4px) rotate(2deg); } }
+.pw .avatar.nod { animation:kidNod .6s ease-in-out; }
+@keyframes kidNod { 0%,100% { transform:translateY(0) rotate(0); } 35% { transform:translateY(5px) rotate(3deg); } 70% { transform:translateY(-2px) rotate(-2deg); } }
+body.talking .heroRow .pw .avatar { animation-duration:2s; }
 </style>
 </head>
 <body>
@@ -1082,6 +1092,7 @@ function renderPoint(first) {
   $('lPrev').style.visibility = L.i ? 'visible' : 'hidden';
   $('lNext').textContent = last ? 'מוכנים לקרב! ⚔️' : 'הבנתי ⬅️';
   const line = first ? fmt(`${P.name}, לפני הקרב נלמד ביחד את הדברים החשובים. קראו לאט, אני איתכם! 📚`) : last ? fmt('בקרב אשאל על כל מה שלמדנו כאן, {name}.') : 'שימו לב למילים המסומנות!';
+  kidReact('nod', 'learnKid');
   const ptxt = pt.replace(/\*\*/g, '');
   $('learnSay').textContent = line; speak(P.pre || langOf(ptxt) === 'en-US' ? ptxt : line + ' ' + ptxt, true);
 }
@@ -1175,7 +1186,7 @@ function resolve(ok, btn, timeout) {
   if (ok) {
     G.streak++; G.right++; G.wrongRow = 0;
     const gain = 5 + (G.streak > 1 ? G.streak : 0); G.score += 10 + (G.streak > 1 ? G.streak * 2 : 0); G.coins += gain;
-    hero.classList.remove('lunge-r'); void hero.offsetWidth; hero.classList.add('lunge-r');
+    hero.classList.remove('lunge-r'); void hero.offsetWidth; hero.classList.add('lunge-r'); kidReact('cheer');
     setTimeout(() => { foe.classList.remove('hit'); void foe.offsetWidth; foe.classList.add('hit'); }, 200);
     $('fb').textContent = '+' + gain + ' 🪙';
     say(G.streak >= 3 ? 'streak' : 'right', { n: G.streak });
@@ -1183,7 +1194,7 @@ function resolve(ok, btn, timeout) {
   } else {
     G.streak = 0; G.wrongRow++; G.hearts--;
     if (btn) btn.classList.add('wrong', 'shake');
-    foe.classList.remove('lunge-l'); void foe.offsetWidth; foe.classList.add('lunge-l');
+    foe.classList.remove('lunge-l'); void foe.offsetWidth; foe.classList.add('lunge-l'); kidReact('oops');
     setTimeout(() => { hero.classList.remove('hit'); void hero.offsetWidth; hero.classList.add('hit'); }, 200);
     $('fb').textContent = (timeout ? '⏰ נגמר הזמן! ' : '') + 'התשובה: ' + q.answer + (q.src ? '\n📖 ' + q.src : '');
     if (!q.retried) { q.retried = true; G.queue.push(q); }
@@ -1254,6 +1265,12 @@ async function explain(q) {
     if (!r.ok) return null;
     return (await r.json()).content.map(b => b.text || '').join('').trim();
   } catch (e) { return null; }
+}
+// the player's character reacts: happy jump, a shake after a mistake, a nod on each learning card
+function kidReact(kind, id = 'heroKid') {
+  const el = $(id); if (!el) return;
+  el.classList.remove('cheer', 'oops', 'nod'); void el.offsetWidth; el.classList.add(kind);
+  setTimeout(() => el.classList.remove(kind), 1000);
 }
 function confetti() {
   for (let i = 0; i < 30; i++) {
