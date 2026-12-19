@@ -871,30 +871,30 @@ const kidSrc = () => kids()[(P && P.kid) || 0];
 const PETS = {
   dragon: { e:'🐲', n:'דרקוני', t:'אמיץ ונלהב', foes:['blob','spiky','ghost'],
     start:['בואו נשרוף את המפלצת הזאת, {name}! 🔥','אני איתך בכל צעד. יאללה!'],
-    right:['🔥 אש! בדיוק נכון!','וואו, איזו מכה! כל הכבוד {name}!','ככה עושים את זה!'],
-    streak:['{n} ברצף! אי אפשר לעצור אותנו! 🔥🔥','הלהבות שלנו בשיא! {n} ברצף!'],
-    wrong:['אפילו דרקונים טועים. נחזור לזה עוד רגע!','לא נורא {name}, ננסה שוב ביחד 💪'],
+    right:['מצוין! זו התשובה הנכונה.','כל הכבוד {name}, פגעת בול!','יופי של תשובה, ממשיכים כך.'],
+    streak:['וואו, כבר {n} תשובות נכונות ברצף!','אי אפשר לעצור אותנו, זה כבר {n} ברצף.'],
+    wrong:['אפילו דרקונים טועים לפעמים, נחזור לזה עוד רגע.','לא נורא {name}, ננסה שוב ביחד.'],
     gentle:['{name}, אל תוותרו. כל טעות מקרבת אותנו לניצחון!','אני לא הולך לשום מקום. ננצח ביחד!'],
     win:['ניצחנו!!! 🔥🏆 אני גאה בך כל כך, {name}!'], lose:['זה היה קרב קשה, אבל למדנו המון. עוד סיבוב ננצח!'] },
   robot: { e:'🤖', n:'בוטי', t:'חכם ומצחיק', foes:['spiky','blob','ghost'],
     start:['מערכות הופעלו. מוכנים ללמוד, {name}? 🤖','מחשב משימה: ניצחון. הסתברות: גבוהה!'],
-    right:['✅ תשובה נכונה! מעבד מרוצה.','חישוב מושלם, {name}!','בינגו! 🎯'],
-    streak:['{n} נכונות ברצף. אני מתרשם! 🤖⚡','רצף של {n}! הסוללה שלי מלאה בגאווה.'],
-    wrong:['שגיאה זמנית. לא נורא, אנחנו מתעדכנים.','אופס, באג קטן. ננסה שוב {name}!'],
+    right:['תשובה נכונה, כל הכבוד {name}.','חישוב מושלם, זו התשובה הנכונה.','בדיוק ככה, יפה מאוד.'],
+    streak:['כבר {n} תשובות נכונות ברצף, מרשים מאוד.','רצף של {n} תשובות נכונות, הסוללה שלי מלאה בגאווה.'],
+    wrong:['הייתה כאן שגיאה קטנה, לא נורא, אנחנו מתעדכנים.','אופס, באג קטן, ננסה שוב {name}.'],
     gentle:['טעויות הן נתונים טובים. כך לומדים, {name}.','אל תדאגו, גם מכונות לומדות מניסוי וטעייה.'],
     win:['המשימה הושלמה בהצלחה! 🏆 {name}, אתה גאון!'], lose:['למדנו הרבה נתונים. בסיבוב הבא נצליח!'] },
   unicorn: { e:'🦄', n:'ניצנית', t:'מתוקה ומעודדת', foes:['ghost','blob','spiky'],
     start:['היי {name}! ביחד נעשה קסמים ✨','אני כל כך שמחה ללמוד איתך!'],
-    right:['✨ מקסים! נכון!','איזה יופי {name}! 🌈','את/ה כוכב/ת אמיתי/ת! ⭐'],
-    streak:['{n} ברצף! הקשת נדלקה! 🌈','קסם אמיתי! {n} ברצף!'],
-    wrong:['זה בסדר {name}, גם לי קורה. ננסה שוב 💜','לא נורא בכלל, נתקדם יחד.'],
+    right:['איזה יופי {name}, התשובה נכונה!','מקסים, זו בדיוק התשובה הנכונה.','כל הכבוד, אתם כוכבים אמיתיים.'],
+    streak:['כבר {n} תשובות נכונות ברצף, איזה קסם!','וואו, {n} ברצף, זה קסם אמיתי.'],
+    wrong:['זה בסדר {name}, גם לי זה קורה, ננסה שוב.','לא נורא בכלל, נתקדם ביחד.'],
     gentle:['אני מאמינה בך, {name}! עוד קצת ואנחנו שם 💫','לאט לאט, בלי לחץ. אני איתך.'],
     win:['ניצחנו! 🌈✨ {name}, עשית את זה מדהים!'], lose:['עשית מאמץ נהדר. ננסה שוב ונצליח, אני בטוחה!'] },
   fox: { e:'🦊', n:'שועלי', t:'ערמומי ושובב', foes:['spiky','ghost','blob'],
     start:['{name}, יש לי תחושה שאנחנו הולכים לנצח 😏','בואו נהיה חכמים יותר מהמפלצת!'],
-    right:['😏 חכם! בדיוק ככה.','הוא אפילו לא ראה את זה מגיע!','יפה מאוד {name}!'],
-    streak:['{n} ברצף! מישהו כאן חכם במיוחד 🦊','לא יאומן, {n} ברצף!'],
-    wrong:['אה, תשובה ערמומית אבל לא נכונה. עוד ניסיון!','לא נורא, אפילו שועלים מועדים לפעמים.'],
+    right:['חכם מאוד {name}, זו התשובה הנכונה.','יפה מאוד, בדיוק כך.','כל הכבוד, זו תשובה מצוינת.'],
+    streak:['כבר {n} תשובות נכונות ברצף, זה מרשים מאוד.','לא יאומן, {n} תשובות נכונות ברצף.'],
+    wrong:['זו לא הייתה התשובה הנכונה, אבל ננסה שוב.','לא נורא, אפילו שועלים טועים לפעמים.'],
     gentle:['טריק של שועלים: לקרוא שוב את המשפט לאט 😉','אני יודע שאתה/את יכול/ה, {name}!'],
     win:['ניצחון ערמומי! 🦊🏆 כל הכבוד {name}!'], lose:['הפעם הוא ברח לנו, אבל בפעם הבאה אנחנו תופסים אותו!'] }
 };
@@ -933,7 +933,7 @@ function say_(text, wait, force) {
     const finish = () => { if (finished) return; finished = true; talkOff(); res(); };
     const go = plain => {
       const u = new SpeechSynthesisUtterance(clean_); u.lang = lang;
-      if (!plain) { u.pitch = P.pre ? 1.9 : 1.1; u.rate = P.pre ? .82 : 1; const v = pickVoice(lang); if (v) u.voice = v; }
+      if (!plain) { u.pitch = P.pre ? 1.9 : 1.1; u.rate = P.pre ? .8 : .92; const v = pickVoice(lang); if (v) u.voice = v; }
       u.onstart = () => { started = true; talkOn(); }; u.onend = u.onerror = ev => { talkOff(); if (ev && (ev.error === 'interrupted' || ev.error === 'canceled')) return; finish(); };
       speechSynthesis.speak(u);
     };
@@ -941,7 +941,7 @@ function say_(text, wait, force) {
     if (busy) speechSynthesis.cancel();
     setTimeout(() => {
       go(false);
-      setTimeout(() => { if (!started && !finished) { speechSynthesis.cancel(); setTimeout(() => go(true), 60); } }, 1500);
+      setTimeout(() => { if (!started && !finished) { speechSynthesis.cancel(); setTimeout(() => go(true), 60); setTimeout(() => { if (!started) finish(); }, 1700); } }, 1500);
     }, busy ? 90 : 0);
     if (wait) setTimeout(finish, 9000); else res();
   });
@@ -951,9 +951,11 @@ function speak(t, force) { say_(t, false, force); }
 function bounce(el) { el.classList.remove('bounce'); void el.offsetWidth; el.classList.add('bounce'); }
 function say(cat, extra) {
   const line = fmt(pick(PETS[P.pet][cat]), extra);
-  $('say').textContent = line; speak(line); bounce($('hero'));
+  $('say').textContent = line; bounce($('hero'));
   $('hero').innerHTML = petSVG(P.pet, cat === 'wrong' || cat === 'gentle' || cat === 'lose' ? 'sad' : 'happy');
+  return P.sound || P.pre ? say_(line, true, false) : Promise.resolve();   // lets the game wait until the friend finished talking
 }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 function greeting() {
   const h = new Date().getHours(), hi = h < 12 ? 'בוקר טוב' : h < 18 ? 'צהריים טובים' : 'ערב טוב';
@@ -1136,7 +1138,7 @@ function startBattle(text, ready) {
   $('game').classList.toggle('pre', !!P.pre);
   $('hero').innerHTML = petSVG(P.pet, 'happy'); $('heroHat').textContent = hatEmoji(); $('foe').innerHTML = foeHTML(G.foe); $('heroKid').src = kidSrc();
   $('sound').textContent = P.sound ? '🔊' : '🔇';
-  show('game'); say('start'); setTimeout(nextQ, 1500);
+  show('game'); Promise.all([say('start'), sleep(1500)]).then(nextQ);
 }
 const heartsStr = () => '❤️'.repeat(Math.max(0, G.hearts)) + '🖤'.repeat(Math.max(0, G.maxHearts - G.hearts));
 function hud() {
@@ -1210,8 +1212,8 @@ function resolve(ok, btn, timeout) {
     hero.classList.remove('lunge-r'); void hero.offsetWidth; hero.classList.add('lunge-r'); kidReact('cheer');
     setTimeout(() => { foe.classList.remove('hit'); void foe.offsetWidth; foe.classList.add('hit'); }, 200);
     $('fb').textContent = '+' + gain + ' 🪙';
-    say(G.streak >= 3 ? 'streak' : 'right', { n: G.streak });
-    hud(); setTimeout(nextQ, 1500);
+    const sp = say(G.streak >= 3 ? 'streak' : 'right', { n: G.streak });
+    hud(); Promise.all([sp, sleep(1300)]).then(nextQ);
   } else {
     G.streak = 0; G.wrongRow++; G.hearts--;
     if (btn) btn.classList.add('wrong', 'shake');
@@ -1219,10 +1221,10 @@ function resolve(ok, btn, timeout) {
     setTimeout(() => { hero.classList.remove('hit'); void hero.offsetWidth; hero.classList.add('hit'); }, 200);
     $('fb').textContent = (timeout ? '⏰ נגמר הזמן! ' : '') + 'התשובה: ' + q.answer + (q.src ? '\n📖 ' + q.src : '');
     if (!q.retried) { q.retried = true; G.queue.push(q); }
-    say(G.wrongRow >= 2 ? 'gentle' : 'wrong');
+    const sp = say(G.wrongRow >= 2 ? 'gentle' : 'wrong');
     const smart = localStorage.getItem(MAGIC) === '1' && localStorage.getItem(KEYNAME);
     if (smart) explain(q).then(t => { if (t && G.cur === q) { $('say').textContent = t; speak(t); } });
-    hud(); setTimeout(() => (G.hearts <= 0 ? endGame(false) : nextQ()), smart ? 5500 : 2600);
+    hud(); Promise.all([sp, sleep(smart ? 5500 : 2600)]).then(() => (G.hearts <= 0 ? endGame(false) : nextQ()));
   }
 }
 /* ---------- answer by voice (browser speech recognition) ---------- */
