@@ -893,6 +893,7 @@ const PETS = {
 const HATS = [{id:'bow',e:'🎀',p:25},{id:'cap',e:'🧢',p:30},{id:'grad',e:'🎓',p:50},{id:'hat',e:'🎩',p:60},{id:'crown',e:'👑',p:100}];
 const PKEY = 'scanlearn.profile';
 let P = JSON.parse(localStorage.getItem(PKEY) || 'null');
+if (P && P.sound === undefined) P.sound = true;   // older profiles: sound on
 const saveP = () => localStorage.setItem(PKEY, JSON.stringify(P));
 const pick = a => a[Math.random() * a.length | 0];
 const hatEmoji = () => (HATS.find(h => h.id === P.hat) || {}).e || '';
@@ -903,31 +904,39 @@ const today = () => new Date().toISOString().slice(0, 10);
 const talkOn = () => document.body.classList.add('talking');
 const talkOff = () => setTimeout(() => { if (!window.speechSynthesis || !speechSynthesis.speaking) document.body.classList.remove('talking'); }, 80);
 // kindergarten mode: a small child's voice (high pitch, a little slower); other modes: normal voice
+// Only a LOCAL voice of the right language is picked by hand; otherwise the device chooses by language (a remote "Google" voice can stay silent).
 function pickVoice(lang) {
-  const vs = speechSynthesis.getVoices().filter(v => v.lang.toLowerCase().replace('_', '-').startsWith(lang.slice(0, 2).toLowerCase()));
-  return vs.find(v => /female|woman|girl|hila|carmit|zira|samantha|google/i.test(v.name)) || vs[0];
-}
-function voiceStyle(u) {
-  if (P && P.pre) { u.pitch = 1.9; u.rate = .82; } else { u.pitch = 1.1; u.rate = 1; }
-  const v = pickVoice(u.lang); if (v) u.voice = v;
+  const vs = speechSynthesis.getVoices().filter(v => v.localService && v.lang.toLowerCase().replace('_', '-').startsWith(lang.slice(0, 2).toLowerCase()));
+  return vs.find(v => /female|woman|girl|hila|carmit|zira|samantha/i.test(v.name)) || vs[0];
 }
 if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => {};
 const langOf = t => /[A-Za-z]/.test(t) && !/[\u0590-\u05FF]/.test(t) ? 'en-US' : 'he-IL';
-function speakP(t) {
+// the one place that speaks: cancels the previous sentence, speaks with the child/normal style,
+// and if the device did not start speaking within 1.5s it tries once more with plain settings
+function say_(text, wait, force) {
   return new Promise(res => {
-    if (!P || !window.speechSynthesis) return res();
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(t.replace(/[\u{1F000}-\u{1FFFF}\u2600-\u27BF\u2B50]/gu, '').replace(/___/g, 'מה חסר'));
-    u.lang = langOf(t); voiceStyle(u); u.onstart = talkOn; u.onend = u.onerror = () => { talkOff(); res(); };
-    speechSynthesis.speak(u); setTimeout(res, 9000);
+    if (!P || !window.speechSynthesis || (!wait && !P.sound && !P.pre && !force)) return res();
+    const clean_ = text.replace(/[\u{1F000}-\u{1FFFF}\u2600-\u27BF\u2B50]/gu, '').replace(/___/g, 'מה חסר').trim();
+    if (!clean_) return res();
+    const lang = langOf(text); let started = false, finished = false;
+    const finish = () => { if (finished) return; finished = true; talkOff(); res(); };
+    const go = plain => {
+      const u = new SpeechSynthesisUtterance(clean_); u.lang = lang;
+      if (!plain) { u.pitch = P.pre ? 1.9 : 1.1; u.rate = P.pre ? .82 : 1; const v = pickVoice(lang); if (v) u.voice = v; }
+      u.onstart = () => { started = true; talkOn(); }; u.onend = u.onerror = ev => { if (ev && ev.error === 'interrupted') return; finish(); };
+      speechSynthesis.speak(u);
+    };
+    const busy = speechSynthesis.speaking || speechSynthesis.pending;
+    if (busy) speechSynthesis.cancel();
+    setTimeout(() => {
+      go(false);
+      setTimeout(() => { if (!started && !finished) { speechSynthesis.cancel(); setTimeout(() => go(true), 60); } }, 1500);
+    }, busy ? 90 : 0);
+    if (wait) setTimeout(finish, 9000); else res();
   });
 }
-function speak(t, force) {
-  if (!P || (!P.sound && !P.pre && !force) || !window.speechSynthesis) return;
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(t.replace(/[\u{1F000}-\u{1FFFF}\u2600-\u27BF\u2B50]/gu, '').replace(/___/g, 'חסר'));
-  u.lang = langOf(t); voiceStyle(u); u.onstart = talkOn; u.onend = u.onerror = talkOff; speechSynthesis.speak(u);
-}
+const speakP = t => say_(t, true, true);
+function speak(t, force) { say_(t, false, force); }
 function bounce(el) { el.classList.remove('bounce'); void el.offsetWidth; el.classList.add('bounce'); }
 function say(cat, extra) {
   const line = fmt(pick(PETS[P.pet][cat]), extra);
@@ -1098,7 +1107,7 @@ function renderPoint(first) {
 }
 $('lNext').onclick = () => { if (L.i < L.pts.length - 1) { L.i++; renderPoint(); } else { speechSynthesis.cancel(); startBattle(L.text, L.ready); } };
 $('lPrev').onclick = () => { if (L.i) { L.i--; renderPoint(); } };
-$('lSpeak').onclick = () => { if (window.speechSynthesis) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(L.pts[L.i].replace(/\*\*/g, '')); u.lang = langOf(u.text); voiceStyle(u); u.onstart = talkOn; u.onend = u.onerror = talkOff; speechSynthesis.speak(u); } };
+$('lSpeak').onclick = () => speak(L.pts[L.i].replace(/\*\*/g, ''), true);
 $('lSkip').onclick = () => { if (window.speechSynthesis) speechSynthesis.cancel(); startBattle(L.text, L.ready); };
 
 function startBattle(text, ready) {
