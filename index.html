@@ -241,6 +241,20 @@ input:focus, textarea:focus { border-color:var(--pri) !important; box-shadow:0 0
 .kgchip span { font-size:1.8rem; line-height:1; }
 .kgchip small { font-size:.8rem; font-weight:600; }
 .kgBox.hidden { display:none !important; }
+/* ===== companion on the left + moving mouth while it speaks ===== */
+.mate { display:block; flex:none; font-size:4.4rem; line-height:1; }
+.mate .pm { filter:drop-shadow(0 6px 8px #0006); }
+.heroRow { display:flex; align-items:flex-end; gap:14px; direction:ltr; }
+.learnRow { display:flex; justify-content:center; align-items:flex-end; gap:16px; direction:ltr; margin-bottom:4px; }
+.pm { position:relative; display:block; width:1em; height:1em; animation:idle 2.6s ease-in-out infinite; }
+.pm .petimg { width:100%; height:100%; animation:none; }
+.pm.sad { filter:saturate(.55) brightness(.92); }
+.mouth { position:absolute; display:none; transform:translate(-50%,-50%) scaleY(.1); border-radius:50%; pointer-events:none;
+  background:radial-gradient(ellipse at 50% 88%, #f472b6 0 28%, var(--mc) 31%); box-shadow:0 0 0 2px #00000033; }
+body.talking .mate .mouth { display:block; animation:talk .17s ease-in-out infinite alternate; }
+@keyframes talk { from { transform:translate(-50%,-50%) scaleY(.12); } 50% { transform:translate(-50%,-50%) scaleY(.7); } to { transform:translate(-50%,-50%) scaleY(1); } }
+body.talking .mate .pm { animation:chat .34s ease-in-out infinite alternate; }
+@keyframes chat { from { transform:translateY(0) rotate(-1.5deg); } to { transform:translateY(-3px) rotate(1.5deg); } }
 </style>
 </head>
 <body>
@@ -253,12 +267,13 @@ input:focus, textarea:focus { border-color:var(--pri) !important; box-shadow:0 0
   <section id="home">
     <div class="hero" id="petCard">
       <div class="heroTop">
-        <span class="pw" style="font-size:5.4rem"><span class="hat" id="petHat"></span><img class="avatar" id="petKid" alt=""><span id="petFace" class="sprite buddy"></span></span>
+        <span class="pw" style="font-size:5.4rem"><span class="hat" id="petHat"></span><img class="avatar" id="petKid" alt=""></span>
         <div class="heroInfo">
           <div class="hi" id="heroName"></div>
           <div class="chips"><span class="chip" id="coinChip"></span><span class="chip" id="dayChip"></span></div>
           <div class="chips"><button class="ghost" id="shopBtn">חנות כובעים</button><button class="ghost" id="swapBtn">החלפת דמות</button><button class="ghost" id="preBtn"></button></div>
         </div>
+        <span class="mate" id="petFace" style="font-size:4.6rem"></span>
       </div>
       <div class="say" id="petSay"></div>
     </div>
@@ -372,7 +387,7 @@ input:focus, textarea:focus { border-color:var(--pri) !important; box-shadow:0 0
   <!-- LEARN -->
   <section id="learn" class="hidden">
     <div class="card center">
-      <div class="pw" style="font-size:4rem"><span class="hat" id="learnHat"></span><img class="avatar" id="learnKid" alt=""><span class="sprite buddy" id="learnPet"></span></div>
+      <div class="learnRow"><span class="mate" id="learnPet" style="font-size:4rem"></span><span class="pw" style="font-size:4rem"><span class="hat" id="learnHat"></span><img class="avatar" id="learnKid" alt=""></span></div>
       <div class="say" id="learnSay" style="margin-top:8px"></div>
       <div class="chips" id="dots" style="justify-content:center"></div>
       <img id="pointImg" class="pimg hidden" alt="" referrerpolicy="no-referrer" onerror="this.classList.add('hidden')">
@@ -387,7 +402,7 @@ input:focus, textarea:focus { border-color:var(--pri) !important; box-shadow:0 0
   <section id="game" class="hidden">
     <div class="hud"><span id="hearts"></span><span id="score"></span><button class="alt mini" id="sound">🔊</button></div>
     <div class="arena">
-      <div><span class="pw" id="heroBox"><span class="hat" id="heroHat"></span><img class="avatar" id="heroKid" alt=""><span class="sprite buddy" id="hero"></span></span></div>
+      <div class="heroRow"><span class="mate" id="hero"></span><span class="pw" id="heroBox"><span class="hat" id="heroHat"></span><img class="avatar" id="heroKid" alt=""></span></div>
       <div class="foe"><div class="sprite" id="foe"></div><div class="hp"><i id="hp"></i></div></div>
     </div>
     <div class="bubble" id="say"></div>
@@ -580,8 +595,8 @@ function findFigureBoxes(img, words, minFrac = .035, max = 4, grow = 1) {
   return boxes.sort((a, b) => b.area - a.area).slice(0, max);
 }
 // pictures first: read the word printed right under each picture (works for big single words)
-async function ocrBands(img, boxes, onProg) {
-  const worker = await Tesseract.createWorker('heb', 1, {});
+async function ocrBands(img, boxes, onProg, lang = 'heb') {
+  const worker = await Tesseract.createWorker(lang, 1, {});
   const out = [];
   try {
     await worker.setParameters({ tessedit_pageseg_mode: '7' });
@@ -592,13 +607,36 @@ async function ocrBands(img, boxes, onProg) {
       if (w < 20 || h < 12) continue;
       const k = Math.max(1, 90 / h), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
       const g = c.getContext('2d'); g.filter = 'grayscale(1) contrast(1.8)'; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, x, y, w, h, 0, 0, c.width, c.height);
-      const r = await worker.recognize(c), word = clean((r.data.text || '').replace(/[^\u0590-\u05FFA-Za-z\s]/g, ' ').trim().split(/\s+/).sort((a, b) => b.length - a.length)[0] || '');
-      if (word.length >= 2) out.push({ w: word, img: cropBox(img, b, 4), x: b.x, y: b.y });
+      const r = await worker.recognize(c), word = clean((r.data.text || '').replace(/[\u0591-\u05C7]/g, '').replace(/[^\u0590-\u05FFA-Za-z\s]/g, ' ').trim().split(/\s+/).sort((a, b) => b.length - a.length)[0] || '');
+      if (word.length >= (lang === 'eng' ? 3 : 2)) out.push({ w: word, img: cropBox(img, b, 4), x: b.x, y: b.y });
       onProg && onProg((i + 1) / boxes.length);
     }
   } finally { await worker.terminate(); }
   const seen = new Set();
   return out.filter(p => !seen.has(p.w) && seen.add(p.w)).sort((a, b) => Math.abs(a.y - b.y) > 40 ? a.y - b.y : b.x - a.x).map(({ w, img }) => ({ w, img }));
+}
+async function ocrInside(img, boxes, lang, onProg) {
+  const worker = await Tesseract.createWorker(lang, 1, {});
+  const found = [];
+  try {
+    await worker.setParameters({ tessedit_pageseg_mode: '7', ...(lang === 'eng' ? { tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz' } : {}) });
+    for (let i = 0; i < boxes.length; i++) {
+      const b = boxes[i], ix = b.w * .06, iy = b.h * .18, w = b.w - 2 * ix, h = b.h - 2 * iy, k = Math.max(1, 80 / h);
+      const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+      const g = c.getContext('2d'); g.filter = 'grayscale(1) contrast(1.9)'; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, b.x + ix, b.y + iy, w, h, 0, 0, c.width, c.height);
+      const r = await worker.recognize(c);
+      let word = clean((r.data.text || '').replace(/[\u0591-\u05C7]/g, '').replace(/[^\u0590-\u05FFA-Za-z\s]/g, ' ').trim().split(/\s+/).sort((a, b2) => b2.length - a.length)[0] || '');
+      if (/^[A-Za-z]+$/.test(word)) word = word[0].toUpperCase() + word.slice(1).toLowerCase();
+      if (word.length >= 3) found.push({ w: word, x: b.x + b.w / 2, y: b.y + b.h / 2, bw: b.w });
+      onProg && onProg((i + 1) / boxes.length);
+    }
+  } finally { await worker.terminate(); }
+  // reading order: columns (left to right for Latin, right to left for Hebrew), each top to bottom
+  const latin = found.filter(f => /^[A-Za-z]/.test(f.w)).length > found.length / 2;
+  const sorted = found.slice().sort((a, b) => a.x - b.x), cols = [];
+  sorted.forEach(f => { const col = cols[cols.length - 1]; if (col && Math.abs(f.x - col[0].x) < f.bw * .5) col.push(f); else cols.push([f]); });
+  if (!latin) cols.reverse();
+  return [...new Set(cols.flatMap(col => col.sort((a, b) => a.y - b.y)).map(f => f.w))];
 }
 const cropBox = (img, b, pad = 6) => cropToDataUrl(img, Math.max(0, b.x - pad), Math.max(0, b.y - pad), Math.min(img.naturalWidth - b.x + pad, b.w + 2 * pad), Math.min(img.naturalHeight - b.y + pad, b.h + 2 * pad), 360);
 const findFigures = (img, words) => findFigureBoxes(img, words).map(b => cropBox(img, b, 6));
@@ -620,7 +658,7 @@ function findPairs(img, words) {
 function pairQuestions(pairs) {
   const words = [...new Set(pairs.map(p => p.w))];
   return shuffle(pairs).slice(0, 10).map(p => ({
-    shown: 'מה השם של מה שבתמונה?', img: p.img, answer: p.w,
+    shown: p.q || 'מה השם של מה שבתמונה?', img: p.img, answer: p.w,
     options: shuffle([p.w, ...shuffle(words.filter(x => x !== p.w)).slice(0, 3)])
   }));
 }
@@ -667,14 +705,24 @@ $('file').onchange = async e => {
     let im = null; try { im = await loadImg(f); } catch (e3) {}
     pendingPairs = null; pendingImages = null;
     try {
-      let done = false;
-      if (im && makeQuestions(ocrText).length < 3) {   // not a text page: maybe pictures with a word under each
+      let done = false, alike = [], boxLang = 'heb';
+      if (im) {   // pictures with a word under each (colours, shapes, animals...): many figures of similar size
         $('ocrMsg').textContent = '🔎 מזהה תמונות והמילים שלידן…'; $('ocrBar').style.width = '0';
-        const boxes = findFigureBoxes(im, [], .008, 16, 0).filter(b => b.w / b.h < 2.2 && b.h / b.w < 2.2);
-        if (boxes.length >= 3) {
-          const pr = await ocrBands(im, boxes, p => { $('ocrBar').style.width = Math.round(p * 100) + '%'; });
-          if (pr.length >= 3) { pendingPairs = pr; ocrText = pr.map(p => p.w).join('\n'); done = true; }
+        const boxes = findFigureBoxes(im, [], .004, 30, 0).filter(b => b.w / b.h < 3.5 && b.h / b.w < 3.5);
+        const areas = boxes.map(b => b.w * b.h).sort((x, y) => x - y), med = areas[areas.length >> 1] || 1;
+        alike = boxes.filter(b => b.w * b.h > med / 3 && b.w * b.h < med * 3);
+        if (alike.length >= 4 && alike.length >= boxes.length * .6) {
+          const lat = (ocrText.match(/[A-Za-z]/g) || []).length, heb = (ocrText.match(/[\u05D0-\u05EA]/g) || []).length;
+          boxLang = lat > heb * 1.5 ? 'eng' : 'heb';
+          const pr = await ocrBands(im, alike, p => { $('ocrBar').style.width = Math.round(p * 100) + '%'; }, boxLang);
+          if (pr.length >= Math.max(4, alike.length * .5)) { pendingPairs = pr; ocrText = pr.map(p => p.w).join('\n'); done = true; }
         }
+      }
+      if (!done && im && alike.length >= 4) {   // maybe the words are written INSIDE the boxes (a list)
+        $('ocrMsg').textContent = '🔎 קורא את המילים שבתוך המלבנים…'; $('ocrBar').style.width = '0';
+        const lat = (ocrText.match(/[A-Za-z]/g) || []).length, heb = (ocrText.match(/[\u05D0-\u05EA]/g) || []).length;
+        const ws = await ocrInside(im, alike, lat >= heb ? 'eng' : 'heb', p => { $('ocrBar').style.width = Math.round(p * 100) + '%'; });
+        if (ws.length >= Math.max(4, alike.length * .6)) { ocrText = ws.join('\n'); done = true; }
       }
       if (!done && im) {
         $('ocrMsg').textContent = '🖼️ מחפש תמונות בדף…';
@@ -725,15 +773,26 @@ $('startBtn').onclick = () => {
   const prev = editIdx != null ? load()[editIdx] : null;
   const qs = pending && pending.text === text ? pending.qs : prev && prev.text === text ? prev.qs : null;
   const prs = pendingPairs && pendingPairs.filter(p => p.w).length >= 3 ? pendingPairs.filter(p => p.w) : null;
-  if (!prs && !(qs && qs.length) && !makeQuestions(text).length) { $('editErr').textContent = 'צריך לפחות משפט אחד של 4 מילים ומעלה כדי ליצור משחק.'; return; }
+  const wl = !prs && !(qs && qs.length) && makeQuestions(text).length < 3 ? wordList(text) : null;
+  if (!prs && !wl && !(qs && qs.length) && !makeQuestions(text).length) { $('editErr').textContent = 'צריך לפחות משפט אחד של 4 מילים ומעלה כדי ליצור משחק.'; return; }
   const l = load(), title = $('title').value.trim() || 'שיעור חדש';
   const points = pending && pending.text === text ? pending.points : prev && prev.text === text ? prev.points : null;
   const images = pendingImages && pendingImages.length ? pendingImages : undefined; pendingImages = null; pendingPairs = null;
-  const item = { title, text, pairs: prs || undefined, qs: qs && qs.length ? qs : undefined, points: points && points.length ? points : undefined, images };
+  const item = { title, text, pairs: prs || undefined, qs: wl ? listQuestions(wl) : qs && qs.length ? qs : undefined, points: wl ? wl.map(w => '**' + w + '**') : points && points.length ? points : undefined, images };
   if (editIdx != null) l[editIdx] = item; else l.unshift(item);
   save(l); renderLib(); startGame(text, item.qs, item.points, item.images, item.pairs);
 };
 
+/* ---------- word-list lessons (e.g. months in English): listen to a word, pick the written one ---------- */
+function wordList(text) {
+  const lines = text.split('\n').map(x => x.trim()).filter(Boolean);
+  const ok = lines.filter(l => { const t = l.split(/\s+/); return t.length <= 3 && l.length <= 24 && t.every(w => /^[\u0590-\u05FFA-Za-z'-]{2,}$/.test(w)); });
+  if (ok.length < 4 || ok.length < lines.length * .6) return null;
+  return [...new Set(ok)].slice(0, 30);
+}
+function listQuestions(words) {
+  return shuffle(words).slice(0, 10).map(w => ({ shown: 'איזו מילה שמעתם?', say: w, answer: w, options: shuffle([w, ...shuffle(words.filter(x => x !== w)).slice(0, 3)]) }));
+}
 /* ---------- question generation ---------- */
 const clean = w => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -762,8 +821,13 @@ function makeQuestions(text) {
 
 /* ---------- character art (images) ---------- */
 const PETIMG = k => `pets/${k}.jpg`;
-function petSVG(kind, mood = 'happy') {
-  return `<img class="petimg ${mood === 'sad' ? 'sad' : ''}" src="${PETIMG(kind)}" alt="">`;
+// where each companion's mouth is (percent of the picture) - the overlay opens and closes while the companion speaks
+const MOUTH = { dragon: [52, 64, 30, 19, '#6b1d1d'], robot: [58, 60, 21, 10, '#22d3ee'], unicorn: [58, 62, 17, 12, '#7f1d1d'], fox: [61, 76, 26, 15, '#6b1d1d'] };
+function petSVG(kind, mood = 'happy', plain) {
+  const img = `<img class="petimg" src="${PETIMG(kind)}" alt="">`;
+  if (plain) return img;
+  const m = MOUTH[kind] || MOUTH.dragon;
+  return `<span class="pm ${mood === 'sad' ? 'sad' : ''}">${img}<i class="mouth" style="left:${m[0]}%;top:${m[1]}%;width:${m[2]}%;height:${m[3]}%;--mc:${m[4]}"></i></span>`;
 }
 const FOES = { robot: 'מגה-בוט', virus: 'הוירוס הסגול', hackerboy: 'שדון הקוד', hackergirl: 'ההאקרית' };
 // Images are normal files (avatars/, pets/, enemies/). If a viewer can't load them,
@@ -819,20 +883,23 @@ const fmt = (t, extra = {}) => t.replace('{name}', P.name).replace('{n}', extra.
 const today = () => new Date().toISOString().slice(0, 10);
 
 // speak and wait until finished (used to read a question and its answers one by one, for children who cannot read yet)
+const talkOn = () => document.body.classList.add('talking');
+const talkOff = () => setTimeout(() => { if (!window.speechSynthesis || !speechSynthesis.speaking) document.body.classList.remove('talking'); }, 80);
+const langOf = t => /[A-Za-z]/.test(t) && !/[\u0590-\u05FF]/.test(t) ? 'en-US' : 'he-IL';
 function speakP(t) {
   return new Promise(res => {
     if (!P || !window.speechSynthesis) return res();
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(t.replace(/[\u{1F000}-\u{1FFFF}\u2600-\u27BF\u2B50]/gu, '').replace(/___/g, 'מה חסר'));
-    u.lang = 'he-IL'; u.onend = u.onerror = () => res();
+    u.lang = langOf(t); u.onstart = talkOn; u.onend = u.onerror = () => { talkOff(); res(); };
     speechSynthesis.speak(u); setTimeout(res, 9000);
   });
 }
-function speak(t) {
-  if (!P || (!P.sound && !P.pre) || !window.speechSynthesis) return;
+function speak(t, force) {
+  if (!P || (!P.sound && !P.pre && !force) || !window.speechSynthesis) return;
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(t.replace(/[\u{1F000}-\u{1FFFF}\u2600-\u27BF\u2B50]/gu, '').replace(/___/g, 'חסר'));
-  u.lang = 'he-IL'; speechSynthesis.speak(u);
+  u.lang = langOf(t); u.onstart = talkOn; u.onend = u.onerror = talkOff; speechSynthesis.speak(u);
 }
 function bounce(el) { el.classList.remove('bounce'); void el.offsetWidth; el.classList.add('bounce'); }
 function say(cat, extra) {
@@ -931,7 +998,7 @@ function openSetup() {
   $('picks').innerHTML = '';
   Object.entries(PETS).forEach(([k, v]) => {
     const d = document.createElement('div'); d.className = 'pick' + (k === chosen ? ' sel' : '');
-    d.innerHTML = `<div class="e">${petSVG(k, 'happy')}</div><b>${v.n}</b><small>${v.t}</small>`;
+    d.innerHTML = `<div class="e">${petSVG(k, 'happy', true)}</div><b>${v.n}</b><small>${v.t}</small>`;
     d.onclick = () => { chosen = k; [...$('picks').children].forEach(c => c.classList.remove('sel')); d.classList.add('sel'); };
     $('picks').append(d);
   });
@@ -998,11 +1065,12 @@ function renderPoint(first) {
   $('lPrev').style.visibility = L.i ? 'visible' : 'hidden';
   $('lNext').textContent = last ? 'מוכנים לקרב! ⚔️' : 'הבנתי ⬅️';
   const line = first ? fmt(`${P.name}, לפני הקרב נלמד ביחד את הדברים החשובים. קראו לאט, אני איתכם! 📚`) : last ? fmt('זו הנקודה האחרונה! בקרב אשאל על כל מה שלמדנו כאן, {name}.') : `נקודה ${L.i + 1} מתוך ${n}. שימו לב למילים המסומנות!`;
-  $('learnSay').textContent = line; speak(P.pre ? pt.replace(/\*\*/g, '') : line + ' ' + pt.replace(/\*\*/g, ''));
+  const ptxt = pt.replace(/\*\*/g, '');
+  $('learnSay').textContent = line; speak(P.pre || langOf(ptxt) === 'en-US' ? ptxt : line + ' ' + ptxt, true);
 }
 $('lNext').onclick = () => { if (L.i < L.pts.length - 1) { L.i++; renderPoint(); } else { speechSynthesis.cancel(); startBattle(L.text, L.ready); } };
 $('lPrev').onclick = () => { if (L.i) { L.i--; renderPoint(); } };
-$('lSpeak').onclick = () => { if (window.speechSynthesis) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(L.pts[L.i].replace(/\*\*/g, '')); u.lang = 'he-IL'; speechSynthesis.speak(u); } };
+$('lSpeak').onclick = () => { if (window.speechSynthesis) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(L.pts[L.i].replace(/\*\*/g, '')); u.lang = langOf(u.text); speechSynthesis.speak(u); } };
 $('lSkip').onclick = () => { if (window.speechSynthesis) speechSynthesis.cancel(); startBattle(L.text, L.ready); };
 
 function startBattle(text, ready) {
@@ -1036,7 +1104,7 @@ function nextQ() {
   const mode = q.retried || P.pre ? 'choose' : ['choose', 'type', 'catch'][G.n % 3];
   q.mode = mode === 'type' && !typeable ? 'choose' : mode; G.n++; G.locked = false; G.hinted = false;
   $('tag').classList.toggle('hidden', !q.retried); $('tag').textContent = '🔁 ניסיון נוסף';
-  $('fb').textContent = ''; $('hintBtn').classList.toggle('hidden', !!P.pre); $('replayBtn').classList.toggle('hidden', !P.pre);
+  $('fb').textContent = ''; $('hintBtn').classList.toggle('hidden', !!P.pre); $('replayBtn').classList.toggle('hidden', !(P.pre || q.say));
   $('qImg').classList.toggle('hidden', !q.img); if (q.img) $('qImg').src = q.img;
   const qt = $('qtext'); qt.innerHTML = '';
   q.shown.split('___').forEach((part, k, arr) => {
@@ -1070,7 +1138,7 @@ function nextQ() {
     requestAnimationFrame(() => { const bar = $('tbar'); bar.style.transition = `width ${secs}s linear`; bar.style.width = '0'; });
     G.timer = setTimeout(() => resolve(false, null, true), secs * 1000);
   }
-  if (P.pre) readQuestion(q); else speak(q.shown);
+  if (q.say) speak(q.say, true); else if (P.pre) readQuestion(q); else speak(q.shown);
 }
 async function readQuestion(q) {
   const tok = G.readTok = (G.readTok || 0) + 1;
@@ -1108,7 +1176,7 @@ function resolve(ok, btn, timeout) {
     hud(); setTimeout(() => (G.hearts <= 0 ? endGame(false) : nextQ()), smart ? 5500 : 2600);
   }
 }
-$('replayBtn').onclick = () => { if (G && G.cur && !G.locked) readQuestion(G.cur); };
+$('replayBtn').onclick = () => { if (G && G.cur && !G.locked) { if (G.cur.say) speak(G.cur.say, true); else readQuestion(G.cur); } };
 $('hintBtn').onclick = () => {
   if (G.locked) return;
   if (P.coins < 5) { $('fb').textContent = 'צריך 5 מטבעות בשביל עזרה. משחקים ומרוויחים! 🪙'; return; }
@@ -1217,10 +1285,63 @@ function kgQuestions(kg) {
   });
 }
 function drawKg() {
-  const box = $('kgBox'); box.classList.toggle('hidden', grade !== 'גן'); box.innerHTML = '';
-  if (grade !== 'גן') return;
-  KG.forEach(x => { const b = document.createElement('button'); b.className = 'alt kgchip'; b.innerHTML = '<span>' + x.e + '</span><small>' + x.t.replace(/^ה/, '') + '</small>'; b.onclick = () => { $('topicIn').value = x.t.replace(/^ה/, ''); $('topicGo').click(); }; box.append(b); });
+  const box = $('kgBox'); box.classList.remove('hidden'); box.innerHTML = '';
+  const add = (e, name, topic) => { const b = document.createElement('button'); b.className = 'alt kgchip'; b.innerHTML = '<span>' + e + '</span><small>' + name + '</small>'; b.onclick = () => { $('topicIn').value = topic; $('topicGo').click(); }; box.append(b); };
+  BASICS.forEach(x => add(x.e, x.title.replace(/^ה/, ''), x.keys[0]));
+  if (grade === 'גן') KG.forEach(x => add(x.e, x.t.replace(/^ה/, ''), x.t.replace(/^ה/, '')));
 }
+/* ---------- basic topics: ready picture + word lessons (only the essence, pictures drawn by the app) ---------- */
+const CARD = 240;
+function card(draw, bg = '#ffffff') {
+  const c = document.createElement('canvas'); c.width = c.height = CARD; const g = c.getContext('2d');
+  g.fillStyle = bg; g.fillRect(0, 0, CARD, CARD); draw(g);
+  return c.toDataURL('image/jpeg', .82);
+}
+const EMOJI_FONT = '"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
+const drawEmoji = e => g => { g.font = '150px ' + EMOJI_FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(e, CARD / 2, CARD / 2 + 8); };
+function drawNumber(n) {
+  return g => {
+    g.fillStyle = '#6d28d9'; g.font = 'bold 118px "Rubik",Arial,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillText(String(n), CARD / 2, 120);
+    g.font = '30px ' + EMOJI_FONT; g.textBaseline = 'middle';
+    const rows = n > 5 ? [5, n - 5] : [n];
+    rows.forEach((cnt, r) => { for (let i = 0; i < cnt; i++) g.fillText('⭐', CARD / 2 + (i - (cnt - 1) / 2) * 38, 158 + r * 40); });
+  };
+}
+const drawColor = hex => g => { g.beginPath(); g.arc(CARD / 2, CARD / 2, 86, 0, Math.PI * 2); g.fillStyle = hex; g.fill(); g.lineWidth = 6; g.strokeStyle = '#00000033'; g.stroke(); };
+function drawShape(kind, hex) {
+  return g => {
+    const c = CARD / 2; g.fillStyle = hex; g.strokeStyle = '#00000044'; g.lineWidth = 6; g.beginPath();
+    const poly = (n, r, rot = -Math.PI / 2) => { for (let i = 0; i < n; i++) { const a = rot + i * 2 * Math.PI / n; g[i ? 'lineTo' : 'moveTo'](c + r * Math.cos(a), c + r * Math.sin(a)); } g.closePath(); };
+    if (kind === 'circle') g.arc(c, c, 84, 0, 7);
+    else if (kind === 'square') g.rect(c - 78, c - 78, 156, 156);
+    else if (kind === 'rect') g.rect(c - 98, c - 58, 196, 116);
+    else if (kind === 'triangle') { g.moveTo(c, c - 90); g.lineTo(c + 92, c + 72); g.lineTo(c - 92, c + 72); g.closePath(); }
+    else if (kind === 'oval') g.ellipse(c, c, 100, 60, 0, 0, 7);
+    else if (kind === 'diamond') { g.moveTo(c, c - 96); g.lineTo(c + 70, c); g.lineTo(c, c + 96); g.lineTo(c - 70, c); g.closePath(); }
+    else if (kind === 'pentagon') poly(5, 92);
+    else if (kind === 'hexagon') poly(6, 92, 0);
+    else if (kind === 'star') { for (let i = 0; i < 10; i++) { const r = i % 2 ? 42 : 96, a = -Math.PI / 2 + i * Math.PI / 5; g[i ? 'lineTo' : 'moveTo'](c + r * Math.cos(a), c + r * Math.sin(a)); } g.closePath(); }
+    else if (kind === 'heart') { g.moveTo(c, c + 82); g.bezierCurveTo(c - 130, c - 10, c - 60, c - 100, c, c - 36); g.bezierCurveTo(c + 60, c - 100, c + 130, c - 10, c, c + 82); }
+    g.fill(); g.stroke();
+  };
+}
+const drawLetter = (ch, hex) => g => { g.fillStyle = hex; g.beginPath(); g.roundRect ? g.roundRect(24, 24, 192, 192, 28) : g.rect(24, 24, 192, 192); g.fill(); g.fillStyle = '#fff'; g.font = 'bold 140px "Rubik",Arial,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ch, CARD / 2, CARD / 2 + 10); };
+const E = (w, e) => ({ w, draw: drawEmoji(e) });
+const BASICS = [
+  { title: 'מספרים', e: '🔢', keys: ['מספרים', 'מספר', 'ספרות', 'לספור', 'ספירה'], q: 'איזה מספר זה?', items: ['אחד', 'שניים', 'שלושה', 'ארבעה', 'חמישה', 'שישה', 'שבעה', 'שמונה', 'תשעה', 'עשרה'].map((w, i) => ({ w, draw: drawNumber(i + 1) })) },
+  { title: 'צבעים', e: '🎨', keys: ['צבעים', 'צבע'], q: 'איזה צבע זה?', items: [['אדום', '#e53935'], ['כתום', '#fb8c00'], ['צהוב', '#fdd835'], ['ירוק', '#43a047'], ['כחול', '#1e88e5'], ['סגול', '#8e24aa'], ['ורוד', '#ec407a'], ['חום', '#795548'], ['שחור', '#212121'], ['לבן', '#ffffff']].map(([w, h]) => ({ w, draw: drawColor(h) })) },
+  { title: 'צורות', e: '🔷', keys: ['צורות', 'צורה', 'צורות גאומטריות'], q: 'איזו צורה זו?', items: [['עיגול', 'circle', '#43a047'], ['ריבוע', 'square', '#1e88e5'], ['משולש', 'triangle', '#e53935'], ['מלבן', 'rect', '#fdd835'], ['כוכב', 'star', '#fb8c00'], ['לב', 'heart', '#ec407a'], ['אליפסה', 'oval', '#8e24aa'], ['מעוין', 'diamond', '#00acc1'], ['מחומש', 'pentagon', '#7cb342'], ['משושה', 'hexagon', '#5e35b1']].map(([w, k, h]) => ({ w, draw: drawShape(k, h) })) },
+  { title: 'האותיות', e: '🔤', keys: ['אותיות', 'אלף בית', 'אלפבית', 'האלפבית', 'אות'], q: 'איך קוראים לאות הזאת?', items: [['א', 'אלף'], ['ב', 'בית'], ['ג', 'גימל'], ['ד', 'דלת'], ['ה', 'הא'], ['ו', 'ואו'], ['ז', 'זין'], ['ח', 'חית'], ['ט', 'טית'], ['י', 'יוד'], ['כ', 'כף'], ['ל', 'למד'], ['מ', 'מם'], ['נ', 'נון'], ['ס', 'סמך'], ['ע', 'עין'], ['פ', 'פא'], ['צ', 'צדי'], ['ק', 'קוף'], ['ר', 'ריש'], ['ש', 'שין'], ['ת', 'תו']].map(([ch, w], i) => ({ w, draw: drawLetter(ch, ['#e53935', '#fb8c00', '#43a047', '#1e88e5', '#8e24aa', '#00897b'][i % 6]) })) },
+  { title: 'פירות', e: '🍎', keys: ['פירות', 'פרי'], q: 'איזה פרי זה?', items: [E('תפוח', '🍎'), E('בננה', '🍌'), E('תפוז', '🍊'), E('ענבים', '🍇'), E('תות', '🍓'), E('אבטיח', '🍉'), E('לימון', '🍋'), E('אגס', '🍐'), E('דובדבן', '🍒'), E('אננס', '🍍')] },
+  { title: 'ירקות', e: '🥕', keys: ['ירקות', 'ירק'], q: 'איזה ירק זה?', items: [E('גזר', '🥕'), E('עגבנייה', '🍅'), E('מלפפון', '🥒'), E('תירס', '🌽'), E('בצל', '🧅'), E('ברוקולי', '🥦'), E('חציל', '🍆'), E('תפוח אדמה', '🥔')] },
+  { title: 'חיות', e: '🐾', keys: ['חיות', 'בעלי חיים', 'חיה'], q: 'איזו חיה זו?', items: [E('כלב', '🐶'), E('חתול', '🐱'), E('פרה', '🐮'), E('סוס', '🐴'), E('חזיר', '🐷'), E('כבשה', '🐑'), E('תרנגולת', '🐔'), E('צפרדע', '🐸'), E('דג', '🐟'), E('פיל', '🐘'), E('אריה', '🦁'), E('קוף', '🐵'), E('דוב', '🐻'), E('ארנב', '🐰')] },
+  { title: 'חלקי הגוף', e: '🖐️', keys: ['גוף', 'חלקי גוף', 'חלקי הגוף', 'הגוף'], q: 'איזה חלק בגוף זה?', items: [E('עין', '👁️'), E('אוזן', '👂'), E('אף', '👃'), E('פה', '👄'), E('יד', '✋'), E('רגל', '🦶'), E('שן', '🦷'), E('לשון', '👅')] },
+  { title: 'כלי תחבורה', e: '🚌', keys: ['תחבורה', 'כלי תחבורה', 'כלי רכב', 'רכבים'], q: 'איזה כלי תחבורה זה?', items: [E('מכונית', '🚗'), E('אוטובוס', '🚌'), E('אופניים', '🚲'), E('מטוס', '✈️'), E('רכבת', '🚂'), E('ספינה', '🚢'), E('מסוק', '🚁'), E('כבאית', '🚒'), E('אמבולנס', '🚑')] },
+  { title: 'מזג אוויר', e: '⛅', keys: ['מזג אוויר', 'מזג האוויר', 'מזג'], q: 'איזה מזג אוויר זה?', items: [E('שמש', '☀️'), E('גשם', '🌧️'), E('ענן', '☁️'), E('שלג', '❄️'), E('קשת', '🌈'), E('ברק', '⚡'), E('רוח', '💨')] },
+  { title: 'רגשות', e: '😀', keys: ['רגשות', 'הרגשות', 'רגש'], q: 'איך הילד מרגיש?', items: [E('שמח', '😀'), E('עצוב', '😢'), E('כועס', '😡'), E('מפחד', '😨'), E('עייף', '😴'), E('מופתע', '😮')] }
+];
+const basicFind = topic => { const n = topic.replace(/[\u0591-\u05C7]/g, '').trim().replace(/^ה/, ''); return BASICS.find(b => b.keys.some(k => k === n || k === topic.trim())); };
+const basicPairs = b => b.items.map(it => ({ w: it.w, img: card(it.draw), q: b.q }));
 let topicSrc = 'wiki';
 const hasKey = () => !!(localStorage.getItem(KEYNAME) || '').trim();
 function drawSrc() {
@@ -1268,7 +1389,7 @@ async function wikiLesson(topic, gr) {
   const found = ((await get({ action: 'query', list: 'search', srsearch: topic, srlimit: '5' })).query || {}).search || [];
   const hit = found.find(x => !/פירושונים/.test(x.title + x.snippet)) || found[0];
   if (!hit) return null;
-  const pj = await get({ action: 'query', prop: 'extracts|pageimages|images', explaintext: '1', redirects: '1', piprop: 'thumbnail', pithumbsize: '600', imlimit: '25', titles: hit.title });
+  const pj = await get({ action: 'query', prop: 'extracts|pageimages|images', exintro: '1', explaintext: '1', redirects: '1', piprop: 'thumbnail', pithumbsize: '600', imlimit: '25', titles: hit.title });
   const page = Object.values((pj.query && pj.query.pages) || {})[0];
   if (!page || !page.extract) return null;
   const body = page.extract.split(/\n==+ *(?:ראו גם|קישורים חיצוניים|הערות שוליים|לקריאה נוספת|מקורות|ביבליוגרפיה|הערות) *==+/)[0].replace(/^=+.*=+$/gm, ' ');
@@ -1334,6 +1455,15 @@ $('topicGo').onclick = async () => {
   const topic = $('topicIn').value.trim(); if (!topic) { $('topicMsg').textContent = 'כתבו קודם נושא'; return; }
   P.pre = (grade === 'גן'); saveP();   // kindergarten = a child who cannot read yet
   $('topicGo').disabled = true;
+  const bl = basicFind(topic);
+  if (bl) {   // a basic topic (numbers, colours, letters...): teach exactly that, with drawn pictures
+    $('topicMsg').textContent = 'מכין שיעור…';
+    const pairs = basicPairs(bl), text = pairs.map(x => x.w).join('\n');
+    const l = load(); l.unshift({ title: bl.title, text, pairs, source: 'שיעור יסוד מוכן' }); save(l); renderLib();
+    $('topicModal').classList.add('hidden'); $('topicIn').value = ''; $('topicGo').disabled = false;
+    startGame(text, null, null, null, pairs, 'שיעור יסוד מוכן');
+    return;
+  }
   if (grade === 'גן' && kgFind(topic)) {   // a ready, very simple lesson for children who cannot read yet
     const kg = kgFind(topic);
     $('topicMsg').textContent = 'מכין שיעור…';
