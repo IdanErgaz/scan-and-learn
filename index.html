@@ -287,7 +287,7 @@ body.talking .mate .pm { animation:breathe 1.1s ease-in-out infinite; }
         <div class="heroInfo">
           <div class="hi" id="heroName"></div>
           <div class="chips"><span class="chip" id="coinChip"></span><span class="chip" id="dayChip"></span></div>
-          <div class="chips"><button class="ghost" id="shopBtn">חנות כובעים</button><button class="ghost" id="swapBtn">החלפת דמות</button><button class="ghost" id="preBtn"></button></div>
+          <div class="chips"><button class="ghost" id="shopBtn">חנות כובעים</button><button class="ghost" id="swapBtn">החלפת דמות</button><button class="ghost" id="preBtn"></button><button class="ghost" id="voiceBtn"></button></div>
         </div>
         <span class="mate" id="petFace" style="font-size:4.6rem"></span>
       </div>
@@ -916,9 +916,13 @@ setInterval(() => { if (document.body.classList.contains('talking') && !(window.
 const talkOff = () => setTimeout(() => { if (!window.speechSynthesis || !speechSynthesis.speaking) { document.body.classList.remove('talking'); micIgnoreUntil = Date.now() + 1300; } }, 80);
 // kindergarten mode: a small child's voice (high pitch, a little slower); other modes: normal voice
 // Only a LOCAL voice of the right language is picked by hand; otherwise the device chooses by language (a remote "Google" voice can stay silent).
+const PET_GENDER = { dragon: 'boy', robot: 'boy', unicorn: 'girl', fox: 'girl' };
+const voiceKind = () => (P && P.voice) || PET_GENDER[P && P.pet] || 'girl';
 function pickVoice(lang) {
   const vs = speechSynthesis.getVoices().filter(v => v.localService && v.lang.toLowerCase().replace('_', '-').startsWith(lang.slice(0, 2).toLowerCase()));
-  return vs.find(v => /female|woman|girl|hila|carmit|zira|samantha/i.test(v.name)) || vs[0];
+  const female = voiceKind() === 'girl';
+  const want = female ? /female|woman|girl|hila|carmit|zira|samantha/i : /\bmale\b|man\b|boy|asaf|david|mark|daniel/i;
+  return vs.find(v => want.test(v.name) && (female || !/female|woman/i.test(v.name))) || vs[0];
 }
 if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => {};
 const langOf = t => /[A-Za-z]/.test(t) && !/[\u0590-\u05FF]/.test(t) ? 'en-US' : 'he-IL';
@@ -933,7 +937,7 @@ function say_(text, wait, force) {
     const finish = () => { if (finished) return; finished = true; talkOff(); res(); };
     const go = plain => {
       const u = new SpeechSynthesisUtterance(clean_); u.lang = lang;
-      if (!plain) { u.pitch = P.pre ? 1.9 : 1.1; u.rate = P.pre ? .8 : .92; const v = pickVoice(lang); if (v) u.voice = v; }
+      if (!plain) { const girl = voiceKind() === 'girl'; u.pitch = girl ? (P.pre ? 2 : 1.85) : (P.pre ? 1.75 : 1.55); u.rate = P.pre ? .8 : .92; const v = pickVoice(lang); if (v) u.voice = v; }
       u.onstart = () => { started = true; talkOn(); }; u.onend = u.onerror = ev => { talkOff(); if (ev && (ev.error === 'interrupted' || ev.error === 'canceled')) return; finish(); };
       speechSynthesis.speak(u);
     };
@@ -1015,6 +1019,7 @@ function renderPet() {
   renderReward();
   $('petFace').innerHTML = petSVG(P.pet, 'happy'); $('petKid').src = kidSrc(); $('petHat').textContent = hatEmoji();
   $('preBtn').textContent = P.pre ? 'מצב גן: פעיל' : 'מצב גן: כבוי';
+  $('voiceBtn').textContent = voiceKind() === 'girl' ? 'קול: ילדה' : 'קול: ילד';
   $('petSay').textContent = greeting(); $('heroName').textContent = 'היי ' + P.name;
   $('coinChip').textContent = '🪙 ' + P.coins + ' מטבעות';
   $('dayChip').textContent = P.days > 1 ? '🔥 ' + P.days + ' ימים ברצף' : '🌱 מתחילים';
@@ -1032,6 +1037,7 @@ function renderPet() {
 }
 $('linkTile').onclick = () => { $('urlRow').classList.toggle('hidden'); if (!$('urlRow').classList.contains('hidden')) $('urlIn').focus(); };
 $('preBtn').onclick = () => { P.pre = !P.pre; saveP(); renderPet(); };
+$('voiceBtn').onclick = () => { P.voice = voiceKind() === 'girl' ? 'boy' : 'girl'; saveP(); renderPet(); speak('שלום, אני החבר שלך ואעזור לך ללמוד', true); };
 $('shopBtn').onclick = () => $('shopCard').classList.toggle('hidden');
 $('swapBtn').onclick = () => openSetup();
 
